@@ -1280,6 +1280,11 @@ function cycleIdle() {
   idleIdx = (idleIdx + 1) % list.length;
   const u = list[idleIdx]; setSel([u]); centerCam(u.x, u.y); sfx('select');
 }
+function selectArmy() {                       // all your soldiers, wizards and siege (not builders)
+  const army = game.units.filter((u) => u.team === 0 && u.def.role === 'soldier');
+  if (!army.length) { toast('No army to select'); return; }
+  setSel(army); toast('Army selected (' + army.length + ')'); sfx('select');
+}
 function centerSelection() {
   if (sel.length) { const c = centerOf(sel[0]); centerCam(c.x, c.y); return; }
   const tc = game.buildings.find((b) => b.team === 0 && b.type === 'towncenter');
@@ -1313,6 +1318,7 @@ window.addEventListener('keydown', (e) => {
     case 'KeyP': togglePause(); return;
     case 'Space': e.preventDefault(); centerSelection(); return;
     case 'Period': cycleIdle(); return;
+    case 'Comma': selectArmy(); return;
     case 'KeyM': muted = !muted; toast(muted ? 'Sound off' : 'Sound on'); return;
     case 'KeyN': musicOn = !musicOn; toast(musicOn ? 'Music on' : 'Music off'); return;
   }

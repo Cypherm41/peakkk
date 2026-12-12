@@ -468,6 +468,13 @@ static void cycle_idle(void) {
   sel_one(u->id); centerCam(u->x, u->y); sfx(SFX_SELECT);
 }
 
+static void select_army(void) {                     /* all soldiers, wizards and siege (not builders) */
+  int ids[SIM_MAXU], n = 0;
+  for (int i = 0; i < nUnits; i++) { const FUnit *u = &mUnits[i]; if (u->team == 0 && UDEF[u->type].soldier) ids[n++] = u->id; }
+  if (!n) { toast(0, "No army to select"); return; }
+  set_sel(ids, n); toast(0, "Army selected (%d)", n); sfx(SFX_SELECT);
+}
+
 static void center_selection(void) {
   float cx, cy;
   if (nSel) { entity_center(sel_kind(0), sel[0], &cx, &cy); centerCam(cx, cy); return; }
@@ -1005,6 +1012,7 @@ static const char *HELP_ROWS[][2] = {
   { "S", "Stop (soldiers selected)" },
   { "1-9, Ctrl/Shift + 1-9", "Recall / assign a control group" },
   { ". (period)", "Select next idle builder" },
+  { ", (comma)", "Select your whole army" },
   { "Space", "Jump to selection (or Town Center)" },
   { "P, Esc, M, N", "Pause, cancel placement / deselect, sound on / off, music on / off" },
   { "F5, F9", "Save the game, load the saved game" },
@@ -1242,6 +1250,7 @@ static void on_key(SDL_Scancode sc, int mod) {
     case SDL_SCANCODE_P: toggle_pause(); return;
     case SDL_SCANCODE_SPACE: center_selection(); return;
     case SDL_SCANCODE_PERIOD: cycle_idle(); return;
+    case SDL_SCANCODE_COMMA: select_army(); return;
     case SDL_SCANCODE_M: muted = !muted; toast(0, muted ? "Sound off" : "Sound on"); return;
     case SDL_SCANCODE_N: musicOn = !musicOn; toast(0, musicOn ? "Music on" : "Music off"); return;
     default: break;
