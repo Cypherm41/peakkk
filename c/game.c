@@ -45,7 +45,7 @@ enum { S_IDLE = 0, S_MOVE, S_ATTACKMOVE, S_ATTACK, S_GATHER, S_BUILD, S_CAST };
 enum { SUB_NONE = 0, SUB_TORES, SUB_WORK, SUB_TODROP };
 enum { K_UNIT = 1, K_BLD = 2, K_NODE = 3 };
 enum { R_FOOD = 0, R_WOOD, R_GOLD, R_STONE };
-enum { EV_ALERT = 1, EV_BUILT, EV_DESTROYED, EV_TECH, EV_MARCH, EV_SPELL };
+enum { EV_ALERT = 1, EV_BUILT, EV_DESTROYED, EV_TECH, EV_MARCH, EV_SPELL, EV_PROMOTE };
 enum { ERR_NONE = 0, ERR_NOTREADY, ERR_CANTTRAIN, ERR_QFULL, ERR_HOUSES, ERR_POPLIMIT, ERR_RES0 /* +res idx */ = 6, ERR_MAXED = 10, ERR_CANTBUILD = 11, ERR_SHORE = 12 };
 
 /* ------------------------------- Helpers --------------------------------- */
@@ -88,6 +88,7 @@ typedef struct {
   int id, type, team, dead, state, sub;
   int target;                       /* entity id (unit / building / node), 0 = none */
   double x, y, hp, maxHp, tx, ty, cd, atkAnim, anim, scan, repath, carry, spellCd;
+  int xp, rank;                                  /* veterancy: soldier-kill points and rank 0..3 */
   int face, moving, working, carryType, gatherKind, lastKind, farm, drop, autoAtk, partial, ptx, pty, wave, raid;
   double homeX, homeY; int hasHome;
   int haspath, pi, plen; float px[MAXPATH], py[MAXPATH];
@@ -969,10 +970,28 @@ static void pushEvent(int type, int team, double x, double y, int a, int b) {
 
 static void kill(const TV *t);
 
+/* ---- veterancy: soldiers earn points for killing enemy soldiers (their population cost) and rank up ----
+   rank 1 Veteran / 2 Elite / 3 Champion: +1/+2/+3 armor against melee and pierce, +6/+12/+18% damage, +8/+16/+24% health. */
+static const int RANK_XP[3] = { 3, 8, 16 };
+#define RANK_ARMOR(r)  (r)
+#define RANK_ATK(r)    (1.0 + 0.06 * (r))
+#define RANK_HP(r)     (1.0 + 0.08 * (r))
+static void gainXp(Unit *u, int pts) {
+  if (!u || u->dead || pts <= 0 || !UDEF[u->type].soldier) return;
+  u->xp += pts;
+  int r = u->rank;
+  while (r < 3 && u->xp >= RANK_XP[r]) r++;
+  if (r == u->rank) return;
+  double base = UDEF[u->type].hp * facMod(u->team, u->type)->hp, nm = base * RANK_HP(r);
+  u->hp = d_min(nm, u->hp + (nm - u->maxHp) + nm * 0.25);          /* promotion heals a quarter of the new maximum */
+  u->maxHp = nm; u->rank = r;
+  Eff e; __builtin_memset(&e, 0, sizeof e); e.type = 3; e.x = u->x; e.y = u->y; e.life = 1.1; e.max = 1.1; addEffect(&e);
+  pushEvent(EV_PROMOTE, u->team, u->x, u->y, r, 0);
+}
 static double spellDmg = 0;                        /* >0: fixed damage that ignores armor (Fireball) */
 static void damage(int akind, int atype, int aid, int ateam, const TV *t) {
   double atk; int atkType; const double *bonus = 0; int isSoldierUnit = 0;
-  if (akind == K_UNIT) { const UnitDef *ad = &UDEF[atype]; atk = ad->atk * facMod(ateam, atype)->atk; atkType = ad->atkType; bonus = ad->bonus; isSoldierUnit = ad->soldier && atkType != 2; }
+  if (akind == K_UNIT) { const UnitDef *ad = &UDEF[atype]; atk = ad->atk * facMod(ateam, atype)->atk; atkType = ad->atkType; { const Unit *au0 = U(aid); if (au0) atk *= RANK_ATK(au0->rank); } bonus = ad->bonus; isSoldierUnit = ad->soldier && atkType != 2; }
   else { const BldDef *bd = &BDEF[atype]; atk = bd->atk; atkType = bd->atkType; }
   Team *team = &teams[ateam];
   double dmg = atk;
@@ -983,6 +1002,7 @@ static void damage(int akind, int atype, int aid, int ateam, const TV *t) {
     if (bonus && bonus[td->cls] > 0) dmg += bonus[td->cls];
     armor = td->armor[atkType];
     if (td->soldier && atkType != 2) armor += teams[t->team].up[TECH_ARMOR];
+    if (atkType != 2) { const Unit *tu0 = U(t->id); if (tu0) armor += RANK_ARMOR(tu0->rank); }
   } else {
     static const int BUILDING_ARMOR[3] = { 4, 12, 0 };      /* melee / pierce / siege; matches js/defs.js */
     armor = BUILDING_ARMOR[atkType];
@@ -1008,7 +1028,7 @@ static void damage(int akind, int atype, int aid, int ateam, const TV *t) {
   }
   if (*hp <= 0) {
     if (ateam >= 0 && ateam < 2) {
-      if (t->kind == K_UNIT) { stats[ateam][ST_KILLS]++; stats[t->team][ST_LOST]++; }
+      if (t->kind == K_UNIT) { stats[ateam][ST_KILLS]++; stats[t->team][ST_LOST]++; if (akind == K_UNIT && UDEF[t->type].soldier) gainXp(U(aid), UDEF[t->type].pop); }
       else { stats[ateam][ST_BKILLS]++; stats[t->team][ST_BLOST]++; }
     }
     kill(t);
@@ -1960,7 +1980,7 @@ EXPORT("g_set_rally") void g_set_rally(int bid, double x, double y, int target) 
 EXPORT("g_winner") int g_winner(void) { return winner; }
 
 /* ---- snapshot: flat float arrays the renderer reads ---- */
-#define U_STRIDE 21
+#define U_STRIDE 23
 #define N_STRIDE 6
 #define P_STRIDE 8
 #define E_STRIDE 9
@@ -1993,7 +2013,7 @@ EXPORT("g_snapshot") void g_snapshot(void) {
     (void)t;
     o[0] = u->id; o[1] = u->type; o[2] = u->team; o[3] = (float)u->x; o[4] = (float)u->y; o[5] = (float)u->hp; o[6] = (float)u->maxHp;
     o[7] = u->state; o[8] = u->face; o[9] = (float)u->anim; o[10] = u->moving; o[11] = u->working; o[12] = (float)u->carry;
-    o[13] = u->carryType; o[14] = u->gatherKind; o[15] = u->sub; o[16] = (float)u->atkAnim; o[17] = (float)u->cd; o[18] = td; o[19] = u->target; o[20] = (float)u->spellCd;
+    o[13] = u->carryType; o[14] = u->gatherKind; o[15] = u->sub; o[16] = (float)u->atkAnim; o[17] = (float)u->cd; o[18] = td; o[19] = u->target; o[20] = (float)u->spellCd; o[21] = (float)u->rank; o[22] = (float)u->xp;
   }
   for (int i = 0; i < MAXB; i++) {
     const Bld *b = &blds[i];

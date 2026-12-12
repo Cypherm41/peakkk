@@ -367,6 +367,40 @@ static void test_factions(void) {
   g_set_faction(0, 0); g_set_faction(1, 0);
 }
 
+static void test_veterancy(void) {
+  g_set_faction(0, 0); g_set_faction(1, 0); g_init(21, 1, 0);
+  int a = g_debug_spawn(0, U_SWORDSMAN, 40.5, 40.5), b = g_debug_spawn(1, U_SWORDSMAN, 41.5, 40.5);
+  double base = U(a)->maxHp;
+  gainXp(U(a), 2); CHECK(U(a)->rank == 0, "2 xp is still a recruit");
+  gainXp(U(a), 1); CHECK(U(a)->rank == 1 && U(a)->maxHp > base, "3 xp promotes to Veteran with more health");
+  gainXp(U(a), 5); CHECK(U(a)->rank == 2, "8 xp is Elite");
+  gainXp(U(a), 8); CHECK(U(a)->rank == 3 && U(a)->maxHp >= base * 1.23, "16 xp is Champion");
+  gainXp(U(a), 99); CHECK(U(a)->rank == 3, "rank is capped at Champion");
+  int bu = g_debug_spawn(0, U_BUILDER, 30.5, 30.5); gainXp(U(bu), 50); CHECK(U(bu)->rank == 0, "workers do not earn ranks");
+  /* a Champion beats an identical recruit and loses less health than the recruit does */
+  U(a)->hp = U(a)->maxHp; U(a)->state = S_IDLE; U(b)->state = S_IDLE;
+  int as[1] = { a }; orderAttack(as, 1, b);
+  int bs[1] = { b }; orderAttack(bs, 1, a);
+  for (int i = 0; i < 300 && U(a) && U(b); i++) g_update(0.1);
+  CHECK(U(a) && !U(b), "a Champion swordsman beats an equal recruit");
+  CHECK(U(a) && U(a)->hp > U(a)->maxHp * 0.6, "and its armor keeps it healthy");
+  /* kills earn points: a recruit that kills a spearman gains its population cost */
+  g_init(22, 1, 0);
+  int k = g_debug_spawn(0, U_SWORDSMAN, 40.5, 40.5), v = g_debug_spawn(1, U_ARCHER, 41.0, 40.5);
+  U(v)->hp = 1; int ks[1] = { k }; orderAttack(ks, 1, v);
+  for (int i = 0; i < 50 && U(v); i++) g_update(0.1);
+  CHECK(!U(v) && U(k)->xp >= 1, "killing a soldier earns experience");
+  /* rank survives save/load and is exported in the snapshot */
+  U(k)->xp = 0; gainXp(U(k), 8);
+  int n = g_save_size(); { uint8_t *sb = g_save(), *lb = g_load_buf(); for (int i = 0; i < n; i++) lb[i] = sb[i]; }
+  U(k)->rank = 0; CHECK(g_load(n) && U(k)->rank == 2, "save/load keeps rank");
+  g_update(0.01); g_snapshot();
+  const float *su = g_snap_units(); int nu = g_snap_counts()[0], seen = 0;
+  for (int i = 0; i < nu; i++) if ((int)su[i * U_STRIDE] == k) seen = (int)su[i * U_STRIDE + 21] == 2 && (int)su[i * U_STRIDE + 22] == 8;
+  CHECK(seen, "snapshot carries rank and xp");
+  g_set_faction(0, 0); g_set_faction(1, 0);
+}
+
 int main(int argc, char **argv) {
   double minutes = argc > 1 ? atof(argv[1]) : 25;
   uint32_t seed = argc > 2 ? (uint32_t)atoi(argv[2]) : 12345;
@@ -381,6 +415,7 @@ int main(int argc, char **argv) {
   run_ai_vs_ai(minutes, seed + 1, 2);
   for (int d = 0; d < 3; d++) run_passive(d);
   test_faction_units();
+  test_veterancy();
   run_hidden(2);
   printf(failures ? "\n%d FAILURE(S)\n" : "\nALL OK\n", failures);
   return failures ? 1 : 0;

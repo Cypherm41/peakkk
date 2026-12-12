@@ -534,6 +534,13 @@ static void draw_effect(const FEff *e) {
     float cx = isoX(e->x, e->y), cy = isoY(e->x, e->y);
     fill_ellipse(cx, cy - 6 * (1 - a), 16 * (0.5f + 0.5f * (1 - a)), 12 * (0.5f + 0.5f * (1 - a)), 0xffd34a, a * 0.8f);
     fill_ellipse(cx, cy - 10 * (1 - a), 7, 7, 0xfff1b0, a);
+  } else if (e->type == 3) {                             /* promotion: golden ring and star rising off the unit */
+    float g = 1 - a;
+    fill_ellipse(x, y, 8 + 14 * g, 4 + 7 * g, 0xffd34a, a * 0.35f);
+    fill_ellipse(x, y, 5 + 9 * g, 2.5f + 4.5f * g, 0x3a2a18, a * 0.35f);
+    float sy = y - 14 - 22 * g;
+    fill_ellipse(x, sy, 6, 6, 0xfff1b0, a * 0.9f);
+    fill_ellipse(x, sy, 3, 3, 0xffd34a, a);
   } else if (e->type == 0) {
     static const unsigned dust[3] = { 0x6b4a2b, 0x8a7a5a, 0x7a6a52 };
     float r = 2 + (1 - a) * 3;
@@ -695,8 +702,13 @@ static void render_world(int mouseX, int mouseY, int dragging, float dragX, floa
     int isSel = sel_has(items[i].id) || items[i].id == hoverId;   /* hovering shows the health bar too */
     if (items[i].kind == K_UNIT) {
       const FUnit *u = get_unit(items[i].id);
-      if (!isSel && u->hp >= u->maxHp) continue;
       int big = UDEF[u->type].big;
+      for (int r = 0; r < u->rank; r++) {              /* gold chevrons, one per rank */
+        float cx = isoX(u->x, u->y) - (big ? 18 : 15), cy = isoY(u->x, u->y) - (big ? 46 : 31) + 1 - r * 3.5f;
+        line(cx - 4, cy + 2, cx, cy - 1, 3.4f, 0x000000, 0.75f); line(cx, cy - 1, cx + 4, cy + 2, 3.4f, 0x000000, 0.75f);
+        line(cx - 4, cy + 2, cx, cy - 1, 1.6f, 0xffd34a, 1); line(cx, cy - 1, cx + 4, cy + 2, 1.6f, 0xffd34a, 1);
+      }
+      if (!isSel && u->hp >= u->maxHp) continue;
       draw_bar(isoX(u->x, u->y), isoY(u->x, u->y) - (big ? 46 : 31), big ? 26.0f : 20.0f, u->hp / u->maxHp, 0);
     } else {
       const FBld *b = get_bld(items[i].id);

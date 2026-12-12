@@ -607,6 +607,16 @@ function drawUnit(u, selected) {
 
 /* ------------------------ Overlays: bars, projectiles -------------------- */
 
+const RANK_NAMES = ['Recruit', 'Veteran', 'Elite', 'Champion'], RANK_XP = [3, 8, 16];
+function drawRank(x, y, rank) {          // gold chevrons, one per rank
+  ctx.save(); ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = 0; i < rank; i++) {
+    const cy = y - i * 3.5;
+    ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(x - 4, cy + 2); ctx.lineTo(x, cy - 1); ctx.lineTo(x + 4, cy + 2); ctx.stroke();
+    ctx.strokeStyle = '#ffd34a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x - 4, cy + 2); ctx.lineTo(x, cy - 1); ctx.lineTo(x + 4, cy + 2); ctx.stroke();
+  }
+  ctx.restore();
+}
 function drawBar(cx, cy, w, frac, kind) {
   frac = clamp(frac, 0, 1);
   ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fillRect(cx - w / 2 - 1, cy - 1, w + 2, 5);
@@ -722,6 +732,12 @@ function render() {
       const g = 0.5 + 0.5 * (1 - a);
       ctx.globalAlpha = a * 0.8; ctx.fillStyle = '#ffd34a'; ctx.beginPath(); ctx.ellipse(cx, cy - 6 * (1 - a), 16 * g, 12 * g, 0, 0, 6.3); ctx.fill();
       ctx.globalAlpha = a; ctx.fillStyle = '#fff1b0'; ctx.beginPath(); ctx.arc(cx, cy - 10 * (1 - a), 7, 0, 6.3); ctx.fill(); ctx.globalAlpha = 1;
+    } else if (e.type === 'promote') {   // promotion: a golden ring and star rising off the unit
+      const cx = isoX(e.x, e.y), cy = isoY(e.x, e.y), g = 1 - a;
+      ctx.globalAlpha = a * 0.9; ctx.strokeStyle = '#ffd34a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx, cy, 8 + 14 * g, 4 + 7 * g, 0, 0, 6.3); ctx.stroke();
+      ctx.fillStyle = '#fff1b0'; ctx.beginPath(); const sy = cy - 14 - 22 * g;
+      for (let i = 0; i < 8; i++) { const r = i % 2 ? 2.5 : 6, an = i * Math.PI / 4; ctx.lineTo(cx + Math.cos(an) * r, sy + Math.sin(an) * r); }
+      ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
     } else if (e.type === 'dust') { ctx.globalAlpha = a * 0.8; ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(x, y, 2 + (1 - a) * 3, 0, 6.3); ctx.fill(); ctx.globalAlpha = 1; }
     else { ctx.globalAlpha = Math.min(1, a * 2); ctx.font = 'bold 13px Georgia'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(e.text, x, y); ctx.fillStyle = e.color; ctx.fillText(e.text, x, y); ctx.globalAlpha = 1; }
   }
@@ -733,6 +749,7 @@ function render() {
     if (e.kind === 'node') continue;
     const isSel = sel.includes(e);
     if (e.kind === 'unit') {
+      if (e.rank > 0) drawRank(isoX(e.x, e.y) - (e.def.big ? 18 : 15), isoY(e.x, e.y) - (e.def.big ? 46 : 31) + 1, e.rank);
       if (!isSel && e.hp >= e.maxHp) continue;
       drawBar(isoX(e.x, e.y), isoY(e.x, e.y) - (e.def.big ? 46 : 31), e.def.big ? 26 : 20, e.hp / e.maxHp);
     } else {
@@ -1089,10 +1106,11 @@ function renderInfo() {
       const d = e.def;
       let extra = '';
       if (e.team === 0) extra = `<div class="istat">${unitStatus(e)}${e.carry >= 1 ? ` · Carrying <b>${Math.floor(e.carry)}</b> ${RES_ICON[e.carryType]}` : ''}</div>`;
-      const atk = d.atk + (e.team !== undefined && d.role === 'soldier' && d.atkType !== 'siege' && game ? 2 * game.teams[e.team].up.weapons : 0);
-      const arm = (k) => d.armor[k] + (d.role === 'soldier' && k !== 'siege' ? game.teams[e.team].up.armor : 0);
+      const rk = e.rank || 0, atk = Math.round((d.atk + (e.team !== undefined && d.role === 'soldier' && d.atkType !== 'siege' && game ? 2 * game.teams[e.team].up.weapons : 0)) * (1 + 0.06 * rk));
+      const arm = (k) => d.armor[k] + (d.role === 'soldier' && k !== 'siege' ? game.teams[e.team].up.armor + rk : 0);
+      const rankTxt = d.role === 'soldier' ? `<div class="istat">Rank <b style="color:#ffd34a">${RANK_NAMES[rk]}</b>${rk > 0 ? ' ' + '▲'.repeat(rk) : ''} · Kills value <b>${e.xp}</b>${rk < 3 ? '/' + RANK_XP[rk] : ''}</div>` : '';
       el.innerHTML = `<div class="ititle"><span class="big">${d.icon}</span>${d.name} ${tagFor(e.team)}</div><div class="bar ${hpClass(f)}"><div style="width:${f * 100}%"></div></div>
-        <div class="istat">HP <b>${Math.ceil(e.hp)}/${e.maxHp}</b> · ATK <b>${atk}</b> · Armor <b>${arm('melee')}/${arm('pierce')}</b> · ${d.range > 2 ? 'Range <b>' + d.range + '</b>' : 'Melee'}</div>${extra}<div class="idesc">${d.desc}</div>`;
+        <div class="istat">HP <b>${Math.ceil(e.hp)}/${e.maxHp}</b> · ATK <b>${atk}</b> · Armor <b>${arm('melee')}/${arm('pierce')}</b> · ${d.range > 2 ? 'Range <b>' + d.range + '</b>' : 'Melee'}</div>${rankTxt}${extra}<div class="idesc">${d.desc}</div>`;
       return;
     }
     const d = e.def;

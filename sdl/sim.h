@@ -59,7 +59,7 @@ uint8_t *g_shade(void);
 int g_layout(int which);
 
 /* snapshot layout; checked against g_layout() at start-up */
-#define U_STRIDE 21
+#define U_STRIDE 23
 #define B_STRIDE 34
 #define N_STRIDE 6
 #define P_STRIDE 8
@@ -83,6 +83,6 @@ enum { ST_IDLE = 0, ST_MOVE, ST_ATTACKMOVE, ST_ATTACK, ST_GATHER, ST_BUILD, ST_C
 enum { SUBST_NONE = 0, SUBST_TORES, SUBST_WORK, SUBST_TODROP };
 enum { TILE_GRASS = 0, TILE_WATER = 1, TILE_SAND = 2 };
 enum { RES_FOOD = 0, RES_WOOD, RES_GOLD, RES_STONE };
-enum { EVT_ALERT = 1, EVT_BUILT, EVT_DESTROYED, EVT_TECH, EVT_MARCH };
+enum { EVT_ALERT = 1, EVT_BUILT, EVT_DESTROYED, EVT_TECH, EVT_MARCH, EVT_SPELL, EVT_PROMOTE };
 
 #endif

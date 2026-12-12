@@ -745,14 +745,20 @@ static void draw_info(void) {
       const UnitDef *d = &UDEF[u->type];
       float f = u->hp / u->maxHp;
       int soldier = d->soldier;
-      int atk = (int)d->atk + (soldier && d->atkType != 2 ? 2 * mTeam[u->team].upWeapons : 0);
-      int am = d->armor[0] + (soldier ? mTeam[u->team].upArmor : 0), ap = d->armor[1] + (soldier ? mTeam[u->team].upArmor : 0);
+      int atk = (int)lroundf(((int)d->atk + (soldier && d->atkType != 2 ? 2 * mTeam[u->team].upWeapons : 0)) * (1.0f + 0.06f * u->rank));
+      int am = d->armor[0] + (soldier ? mTeam[u->team].upArmor + u->rank : 0), ap = d->armor[1] + (soldier ? mTeam[u->team].upArmor + u->rank : 0);
       text(x, y, 2, 0xffe9a8, 1, UNIT_NAME[u->type]);
       tag_chip(x + text_width(UNIT_NAME[u->type], 2) + 12, y + 1, u->team);
       bar(x, y + 24, iw, 9, f, hp_color(f));
       char rng[24]; range_text(d->range, rng, sizeof rng);
       textf(x, y + 40, 2, 0xd9c9a0, 1, "HP %d/%d  ATK %d  Armor %d/%d  %s", (int)ceilf(u->hp), (int)u->maxHp, atk, am, ap, rng);
       float ty = y + 60;
+      if (soldier) {
+        static const char *rn[4] = { "Recruit", "Veteran", "Elite", "Champion" }; static const int rx[3] = { 3, 8, 16 };
+        if (u->rank < 3) textf(x, ty, 2, u->rank ? 0xffd34a : 0xd9c9a0, 1, "Rank: %s  (%d/%d)", rn[u->rank], u->xp, rx[u->rank]);
+        else textf(x, ty, 2, 0xffd34a, 1, "Rank: %s", rn[3]);
+        ty += 20;
+      }
       if (u->team == 0) {
         if (u->carry >= 1) textf(x, ty, 2, 0xd9c9a0, 1, "%s - carrying %d %s", unit_status(u), (int)u->carry, u->carryType >= 0 ? RES_NAME[u->carryType] : "");
         else text(x, ty, 2, 0xd9c9a0, 1, unit_status(u));
