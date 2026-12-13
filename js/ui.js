@@ -538,6 +538,18 @@ function drawUnit(u, selected) {
       ctx.fillStyle = '#d6e8ff'; ctx.beginPath(); ctx.arc(sx, top - 2, 2.6, 0, 6.3); ctx.fill();
       break;
     }
+    case 'treant': {
+      legs(t, mv, '#4a3320');
+      ctx.fillStyle = '#6b4a2a'; ctx.fillRect(-7, -25 - bob, 14, 21);            // trunk
+      ctx.fillStyle = '#54391f'; ctx.fillRect(-3, -25 - bob, 1.6, 21); ctx.fillRect(2.5, -23 - bob, 1.4, 18);
+      ctx.fillStyle = T.color; ctx.fillRect(-7, -14 - bob, 14, 2.6);
+      const aw = sw * 9;
+      line(7, -20 - bob, 14 + aw, -24 - bob + aw * 0.3, '#5a3d1e', 3.2); line(-7, -20 - bob, -13, -15 - bob, '#5a3d1e', 3.2);
+      ctx.fillStyle = '#2f6a2a'; for (const [cx, cy, r] of [[-7, -31, 7.5], [6, -32, 7], [0, -38, 8]]) { ctx.beginPath(); ctx.arc(cx, cy - bob, r, 0, 6.3); ctx.fill(); }
+      ctx.fillStyle = '#4f8f36'; for (const [cx, cy, r] of [[-5, -33, 4], [5, -35, 4], [1, -40, 4.5]]) { ctx.beginPath(); ctx.arc(cx, cy - bob, r, 0, 6.3); ctx.fill(); }
+      ctx.fillStyle = '#ffe27a'; ctx.fillRect(-4, -22 - bob, 2.2, 2.2); ctx.fillRect(2, -22 - bob, 2.2, 2.2);
+      break;
+    }
     case 'warden': {
       legs(t, mv, '#2f3a22');
       ctx.fillStyle = T.color; ctx.fillRect(-4.2, -15 - bob, 8.4, 10);
@@ -567,7 +579,7 @@ function drawUnit(u, selected) {
       ctx.restore();
       break;
     }
-    case 'cavalry': {
+    case 'cavalry': case 'paladin': {
       const gal = mv ? Math.sin(t * 10) : 0;
       ctx.strokeStyle = '#3b2412'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
       for (const [lx, ph] of [[-8, 0], [-5, 1.6], [6, 0.8], [9, 2.4]]) {
@@ -585,6 +597,13 @@ function drawUnit(u, selected) {
       const th = sw * 8;
       line(3, ry + 4, 22 + th, ry - 2 + th * 0.1, '#8a6a3a', 1.9);
       ctx.fillStyle = '#e4eaee'; ctx.beginPath(); ctx.moveTo(22 + th, ry - 2 + th * 0.1); ctx.lineTo(27 + th, ry - 1.5 + th * 0.1); ctx.lineTo(22 + th, ry - 4 + th * 0.1); ctx.fill();
+            if (u.type === 'paladin') {                                       // golden barding, helm and plume
+        ctx.fillStyle = '#d6dde6'; ctx.beginPath(); ctx.ellipse(-1, -11 - Math.abs(gal), 10, 5.4, 0, 0, 6.3); ctx.fill();   // steel barding
+        ctx.fillStyle = '#f4f6fa'; ctx.fillRect(-4.5, ry - 1, 9, 5); ctx.fillStyle = '#b8c2ce'; ctx.fillRect(-4.5, ry + 4, 9, 1.4);
+        ctx.fillStyle = T.color; ctx.fillRect(-8, -12 - Math.abs(gal), 14, 2.2); ctx.fillRect(-4.5, ry + 1.5, 9, 1.8);
+        ctx.fillStyle = '#d6dde6'; ctx.fillRect(-4, ry - 6, 8, 4);
+        ctx.fillStyle = '#d83a2a'; ctx.beginPath(); ctx.moveTo(0, ry - 6); ctx.lineTo(-8, ry - 15); ctx.lineTo(-2, ry - 9); ctx.lineTo(4, ry - 15); ctx.closePath(); ctx.fill();
+      }
       break;
     }
     case 'warship': {
@@ -607,6 +626,13 @@ function drawUnit(u, selected) {
 
 /* ------------------------ Overlays: bars, projectiles -------------------- */
 
+function techMulJS(d, team) {                  // faction upgrade bonus to a unit's attack (matches the core)
+  const up = game.teams[team].up; let m = 1;
+  if (d.cls === 'archer') m += 0.15 * up.fletching;
+  if (d.atkType === 'siege') m += 0.20 * up.siegecraft;
+  if (d.cls === 'infantry' || d.cls === 'spear' || d.cls === 'cavalry') m += 0.10 * up.discipline;
+  return m;
+}
 const RANK_NAMES = ['Recruit', 'Veteran', 'Elite', 'Champion'], RANK_XP = [3, 8, 16];
 function drawRank(x, y, rank) {          // gold chevrons, one per rank
   ctx.save(); ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -1106,7 +1132,7 @@ function renderInfo() {
       const d = e.def;
       let extra = '';
       if (e.team === 0) extra = `<div class="istat">${unitStatus(e)}${e.carry >= 1 ? ` · Carrying <b>${Math.floor(e.carry)}</b> ${RES_ICON[e.carryType]}` : ''}</div>`;
-      const rk = e.rank || 0, atk = Math.round((d.atk + (e.team !== undefined && d.role === 'soldier' && d.atkType !== 'siege' && game ? 2 * game.teams[e.team].up.weapons : 0)) * (1 + 0.06 * rk));
+      const rk = e.rank || 0, atk = Math.round((d.atk + (e.team !== undefined && d.role === 'soldier' && d.atkType !== 'siege' && game ? 2 * game.teams[e.team].up.weapons : 0)) * (1 + 0.06 * rk) * techMulJS(d, e.team));
       const arm = (k) => d.armor[k] + (d.role === 'soldier' && k !== 'siege' ? game.teams[e.team].up.armor + rk : 0);
       const rankTxt = d.role === 'soldier' ? `<div class="istat">Rank <b style="color:#ffd34a">${RANK_NAMES[rk]}</b>${rk > 0 ? ' ' + '▲'.repeat(rk) : ''} · Kills value <b>${e.xp}</b>${rk < 3 ? '/' + RANK_XP[rk] : ''}</div>` : '';
       el.innerHTML = `<div class="ititle"><span class="big">${d.icon}</span>${d.name} ${tagFor(e.team)}</div><div class="bar ${hpClass(f)}"><div style="width:${f * 100}%"></div></div>

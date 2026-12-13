@@ -69,9 +69,16 @@ static int overlay_open(void) { return screen == SCR_MENU || overlayPanel != PAN
 
 /* ------------------------------ names for the HUD ------------------------------ */
 
-static const char *UNIT_SHORT[NUM_UNIT] = { "Builder", "Sword", "Spear", "Archer", "Cavalry", "Ship", "Warden", "Catapult", "Wizard" };
+static const char *UNIT_SHORT[NUM_UNIT] = { "Builder", "Sword", "Spear", "Archer", "Cavalry", "Ship", "Warden", "Catapult", "Wizard", "Treant", "Paladin" };
 static const char *BLD_SHORT[NUM_BLD] = { "Town Ctr", "House", "Farm", "Storehs", "Barracks", "Archery", "Stable", "Smithy", "Port", "Tower", "Lodge", "SiegeCmp", "WizTower" };
-static const char *TECH_SHORT[NUM_TECH] = { "Weapons", "Armor" };
+static float tech_mul(const UnitDef *d, int team) {      /* faction upgrade bonus to attack (matches the core) */
+  float m = 1;
+  if (d->cls == CLS_ARCHER) m += 0.15f * mTeam[team].up[TECH_FLETCHING];
+  if (d->atkType == 2) m += 0.20f * mTeam[team].up[TECH_SIEGECRAFT];
+  if (d->cls == CLS_INFANTRY || d->cls == CLS_SPEAR || d->cls == CLS_CAVALRY) m += 0.10f * mTeam[team].up[TECH_DISCIPLINE];
+  return m;
+}
+static const char *TECH_SHORT[NUM_TECH] = { "Weapons", "Armor", "Fletch", "Stride", "Siegecraft", "Discipl." };
 static const char *CLS_NAME[NUM_CLS] = { "worker", "infantry", "spear", "archer", "cavalry", "ship", "siege", "mage" };
 static const int BUILD_SLOTS[10] = { B_HOUSE, B_FARM, B_STOREHOUSE, B_BARRACKS, B_ARCHERY, B_STABLE, B_BLACKSMITH, B_PORT, B_TOWER, B_TOWNCENTER };
 static const int BUILD_SLOTS2[3] = { B_LODGE, B_SIEGECAMP, B_WIZARDTOWER };      /* second page of the builder card */
@@ -370,7 +377,7 @@ static void get_commands(void) {
       if (t < 0) continue;
       const TechDef *d = &TDEF[t];
       Cmd *c = &curCmds[i++];
-      int have = t == TECH_WEAPONS ? mTeam[0].upWeapons : mTeam[0].upArmor;
+      int have = mTeam[0].up[t];
       int lvl = have + g_tech_pending(0, t), maxed = lvl >= d->max, lc = lvl < d->max - 1 ? lvl : d->max - 1;
       int cost[4] = { d->base[0] + d->step[0] * lc, 0, d->base[1] + d->step[1] * lc, 0 };
       c->kind = CK_TECH; c->arg = t; c->hasCost = !maxed;
@@ -752,7 +759,7 @@ static void draw_info(void) {
       const UnitDef *d = &UDEF[u->type];
       float f = u->hp / u->maxHp;
       int soldier = d->soldier;
-      int atk = (int)lroundf(((int)d->atk + (soldier && d->atkType != 2 ? 2 * mTeam[u->team].upWeapons : 0)) * (1.0f + 0.06f * u->rank));
+      int atk = (int)lroundf(((int)d->atk + (soldier && d->atkType != 2 ? 2 * mTeam[u->team].upWeapons : 0)) * (1.0f + 0.06f * u->rank) * tech_mul(d, u->team));
       int am = d->armor[0] + (soldier ? mTeam[u->team].upArmor + u->rank : 0), ap = d->armor[1] + (soldier ? mTeam[u->team].upArmor + u->rank : 0);
       text(x, y, 2, 0xffe9a8, 1, UNIT_NAME[u->type]);
       tag_chip(x + text_width(UNIT_NAME[u->type], 2) + 12, y + 1, u->team);

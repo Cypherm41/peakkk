@@ -86,6 +86,18 @@ const UNIT_DEFS = {
     armor: { melee: 0, pierce: 1, siege: 0 }, cost: { food: 50, gold: 110 }, time: 24, pop: 2, sight: 8,
     desc: 'Frail spellcaster (Wizard Tower). Hurls magic bolts and can cast Fireball, an area blast, from far away.',
   },
+  treant: {
+    name: 'Treant', icon: '🌳', cls: 'infantry', role: 'soldier', domain: 'land', faction: 'rangers',
+    hp: 210, speed: 1.4, atk: 12, atkType: 'melee', range: 1.3, cd: 1.6,
+    armor: { melee: 4, pierce: 7, siege: 0 }, cost: { food: 80, wood: 110, gold: 45 }, time: 30, pop: 3, sight: 6, big: true,
+    desc: 'Ironwood forest guardian (Hunters Lodge). A slow, towering bruiser that shrugs off arrows; spearmen and siege handle it best.',
+  },
+  paladin: {
+    name: 'Paladin', icon: '🛡️', cls: 'cavalry', role: 'soldier', domain: 'land', faction: 'legion',
+    hp: 160, speed: 3.0, atk: 14, atkType: 'melee', range: 1.0, cd: 1.3, bonus: { archer: 6 },
+    armor: { melee: 4, pierce: 5, siege: 0 }, cost: { food: 100, gold: 100 }, time: 30, pop: 3, sight: 7, big: true,
+    desc: 'Sunhold heavy cavalry (Stable). Golden plate makes it a charging wall of steel; spearmen are still its bane.',
+  },
 };
 
 const BUILDING_DEFS = {
@@ -118,8 +130,8 @@ const BUILDING_DEFS = {
   },
   stable: {
     name: 'Stable', icon: '🐴', w: 3, h: 3, hp: 900, cost: { wood: 175, stone: 50 }, time: 45,
-    trains: ['cavalry'], height: 26,
-    desc: 'Trains Cavalry.',
+    trains: ['cavalry', 'paladin'], height: 26,
+    desc: 'Trains Cavalry. Sunhold also trains Paladins here.',
   },
   blacksmith: {
     name: 'Blacksmith', icon: '🔨', w: 3, h: 3, hp: 800, cost: { wood: 150, gold: 50 }, time: 40,
@@ -138,13 +150,13 @@ const BUILDING_DEFS = {
   },
   lodge: {
     name: 'Hunters Lodge', icon: '🌿', w: 3, h: 3, hp: 800, cost: { wood: 200, stone: 30 }, time: 40, faction: 'rangers',
-    trains: ['warden'], height: 26,
-    desc: 'Ironwood only. Trains Wardens.',
+    trains: ['warden', 'treant'], research: ['fletching', 'stride'], height: 26,
+    desc: 'Ironwood only. Trains Wardens and Treants; researches Ironwood upgrades.',
   },
   siegecamp: {
     name: 'Siege Camp', icon: '🪨', w: 3, h: 3, hp: 1000, cost: { wood: 200, stone: 100 }, time: 50, faction: 'legion',
-    trains: ['catapult'], height: 24,
-    desc: 'Sunhold only. Builds Catapults.',
+    trains: ['catapult'], research: ['siegecraft', 'discipline'], height: 24,
+    desc: 'Sunhold only. Builds Catapults; researches Sunhold upgrades.',
   },
   wizardtower: {
     name: 'Wizard Tower', icon: '🔮', w: 3, h: 3, hp: 700, cost: { wood: 150, stone: 100, gold: 150 }, time: 60,
@@ -167,6 +179,15 @@ const TECHS = {
     base: { food: 150, gold: 100 }, step: { food: 100, gold: 75 }, tbase: 40, tstep: 15 }),
   armor: techDef({ name: 'Plate Armor', icon: '🛡️', max: 2, desc: '+1 melee and pierce armor for all soldiers (per level).',
     base: { food: 150, gold: 100 }, step: { food: 100, gold: 75 }, tbase: 40, tstep: 15 }),
+  /* faction upgrades, researched at the faction's own building (Hunters Lodge / Siege Camp) */
+  fletching: techDef({ name: 'Ironwood Fletching', icon: '🏹', max: 2, desc: 'Rangers: +15% damage for archers and wardens (per level).',
+    base: { food: 120, gold: 80 }, step: { food: 80, gold: 60 }, tbase: 40, tstep: 15 }),
+  stride: techDef({ name: 'Woodland Stride', icon: '👢', max: 2, desc: 'Rangers: +8% movement speed for all soldiers (per level).',
+    base: { food: 100, gold: 60 }, step: { food: 75, gold: 50 }, tbase: 35, tstep: 15 }),
+  siegecraft: techDef({ name: 'Siegecraft', icon: '⚙️', max: 2, desc: 'Legion: +20% damage for catapults and warships (per level).',
+    base: { food: 150, gold: 100 }, step: { food: 100, gold: 75 }, tbase: 40, tstep: 15 }),
+  discipline: techDef({ name: 'Legion Discipline', icon: '🦅', max: 2, desc: 'Legion: +10% damage for swordsmen, spearmen, cavalry and paladins (per level).',
+    base: { food: 130, gold: 90 }, step: { food: 90, gold: 70 }, tbase: 40, tstep: 15 }),
 };
 
 const DIFFS = {

@@ -65,7 +65,7 @@ int g_layout(int which);
 #define P_STRIDE 8
 #define E_STRIDE 9
 #define EV_STRIDE 6
-#define T_STRIDE 8
+#define T_STRIDE 12
 
 /* capacity limits of the core (c/game.c) */
 #define SIM_MAXU 640

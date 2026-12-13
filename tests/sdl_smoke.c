@@ -315,6 +315,10 @@ int main(int argc, char **argv) {
     CHECK(count_units(0, U_CATAPULT) == 1 && count_units(1, U_WARDEN) == 1, "faction units show up in the snapshot");
     centerCam(16.5f, 37.5f); step(3);
     shot(shots, "faction_units");
+    g_debug_spawn(0, U_TREANT, 15.5, 40.5); g_debug_spawn(1, U_PALADIN, 17.5, 40.5); g_debug_spawn(1, U_CAVALRY, 19.5, 40.5); step(4);
+    CHECK(count_units(0, U_TREANT) == 1 && count_units(1, U_PALADIN) == 1, "treant and paladin show up in the snapshot");
+    centerCam(17.5f, 39.5f); step(3);
+    shot(shots, "faction_units2");
     int cat = 0; for (int i = 0; i < nUnits; i++) if (mUnits[i].type == U_CATAPULT && mUnits[i].team == 0) cat = mUnits[i].id;
     float sx = isoX(15.5f, 36.5f), sy = isoY(15.5f, 36.5f) - 6; (void)sx; (void)sy;
     CHECK(cat != 0, "the catapult can be found to select");

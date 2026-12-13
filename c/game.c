@@ -114,7 +114,7 @@ typedef struct { int type; double x, y, z, vx, vy, vz, life, max; int color, amt
 typedef struct { int type, team; double x, y; int a, b; } Event;
 
 typedef struct {
-  double res[4]; int popUsed, popCap; int up[2]; double gatherMult, lastAlert; int fac;
+  double res[4]; int popUsed, popCap; int up[NUM_TECH]; double gatherMult, lastAlert; int fac;
 } Team;
 
 typedef struct {                    /* uniform view of any entity, used for targets */
@@ -140,13 +140,14 @@ static Team teams[2];
 /* factions: 0 = classic (neutral), 1 = Ironwood Rangers, 2 = Sunhold Legion. Per-unit multipliers. */
 typedef struct { double hp, atk, spd, cost; } FacMod;
 static const FacMod FAC[3][NUM_UNIT] = {
-  /* builder, swordsman, spearman, archer, cavalry, warship, warden, catapult, wizard */
-  { {1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1} },
-  { {1,1,1,1},{1,0.95,1,1},{1.1,1,1,0.85},{1,1.2,1,0.85},{0.9,1,1,1.1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1} },
-  { {1,1,1.1,1},{1.15,1.1,1,1.0},{1,1,1,1},{0.95,1,1,1},{1.1,1,1.08,1},{1.1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1} },
+  /* builder, swordsman, spearman, archer, cavalry, warship, warden, catapult, wizard, treant, paladin */
+  { {1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1} },
+  { {1,1,1,1},{1,0.95,1,1},{1.1,1,1,0.85},{1,1.2,1,0.85},{0.9,1,1,1.1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1} },
+  { {1,1,1.1,1},{1.15,1.1,1,1.0},{1,1,1,1},{0.95,1,1,1},{1.1,1,1.08,1},{1.1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1},{1,1,1,1} },
 };
 static int facSet[2];
 static const FacMod *facMod(int team, int type) { return &FAC[teams[team].fac][type]; }
+static double techSpdMul(int team, int type) { return UDEF[type].soldier ? 1.0 + 0.08 * teams[team].up[TECH_STRIDE] : 1.0; }
 /* per-team game statistics for the end screen */
 enum { ST_TRAINED, ST_KILLS, ST_LOST, ST_BKILLS, ST_BLOST, ST_BUILT, ST_FOOD, ST_WOOD, ST_GOLD, ST_STONE, STAT_N };
 static int stats[2][STAT_N];
@@ -531,7 +532,7 @@ static int followPath(Unit *u, double dt) {
     u->stk = 0; u->sx = u->x; u->sy = u->y;
     if (moved < 0.25) { u->haspath = 0; return 0; }
   }
-  double step = UDEF[u->type].speed * facMod(u->team, u->type)->spd * dt;
+  double step = UDEF[u->type].speed * facMod(u->team, u->type)->spd * techSpdMul(u->team, u->type) * dt;
   while (step > 0 && u->pi < u->plen) {
     double wx = u->px[u->pi], wy = u->py[u->pi];
     double dx = wx - u->x, dy = wy - u->y, d = d_hypot(dx, dy);
@@ -568,7 +569,7 @@ static int approach(Unit *u, const TV *t, double reach, double dt) {
     if (distToTV(u, t) <= 3) {
       double cx, cy; centerTV(t, &cx, &cy);
       double dx = cx - u->x, dy = cy - u->y, d = d_hypot(dx, dy); if (d == 0) d = 1;
-      double st = d_min(d, UDEF[u->type].speed * facMod(u->team, u->type)->spd * dt);
+      double st = d_min(d, UDEF[u->type].speed * facMod(u->team, u->type)->spd * techSpdMul(u->team, u->type) * dt);
       double nx = u->x + dx / d * st, ny = u->y + dy / d * st;
       if (passFor(UDEF[u->type].water, fl(nx), fl(ny))) { u->x = nx; u->y = ny; u->moving = 1; u->face = (dx - dy) >= 0 ? 1 : -1; }
     }
@@ -988,10 +989,18 @@ static void gainXp(Unit *u, int pts) {
   Eff e; __builtin_memset(&e, 0, sizeof e); e.type = 3; e.x = u->x; e.y = u->y; e.life = 1.1; e.max = 1.1; addEffect(&e);
   pushEvent(EV_PROMOTE, u->team, u->x, u->y, r, 0);
 }
+/* faction upgrades: damage multiplier for a unit type, and movement speed multiplier */
+static double techAtkMul(int team, int type) {
+  const UnitDef *d = &UDEF[type]; const Team *tm = &teams[team]; double m = 1;
+  if (d->cls == CLS_ARCHER) m += 0.15 * tm->up[TECH_FLETCHING];
+  if (d->atkType == 2) m += 0.20 * tm->up[TECH_SIEGECRAFT];
+  if (d->cls == CLS_INFANTRY || d->cls == CLS_SPEAR || d->cls == CLS_CAVALRY) m += 0.10 * tm->up[TECH_DISCIPLINE];
+  return m;
+}
 static double spellDmg = 0;                        /* >0: fixed damage that ignores armor (Fireball) */
 static void damage(int akind, int atype, int aid, int ateam, const TV *t) {
   double atk; int atkType; const double *bonus = 0; int isSoldierUnit = 0;
-  if (akind == K_UNIT) { const UnitDef *ad = &UDEF[atype]; atk = ad->atk * facMod(ateam, atype)->atk; atkType = ad->atkType; { const Unit *au0 = U(aid); if (au0) atk *= RANK_ATK(au0->rank); } bonus = ad->bonus; isSoldierUnit = ad->soldier && atkType != 2; }
+  if (akind == K_UNIT) { const UnitDef *ad = &UDEF[atype]; atk = ad->atk * facMod(ateam, atype)->atk * techAtkMul(ateam, atype); atkType = ad->atkType; { const Unit *au0 = U(aid); if (au0) atk *= RANK_ATK(au0->rank); } bonus = ad->bonus; isSoldierUnit = ad->soldier && atkType != 2; }
   else { const BldDef *bd = &BDEF[atype]; atk = bd->atk; atkType = bd->atkType; }
   Team *team = &teams[ateam];
   double dmg = atk;
@@ -1490,7 +1499,7 @@ static void aiThink(AI *ai) {
   int id = ai->team; Team *team = &teams[id]; double *R = team->res;
   aiLook(ai);
   static Unit *builders[MAXU], *army[MAXU], *ships[MAXU], *raiders[MAXU];
-  int nR = 0, nArcher = 0, nCav = 0, nWarden = 0, nCat = 0, nWiz = 0;
+  int nR = 0, nArcher = 0, nCav = 0, nWarden = 0, nCat = 0, nWiz = 0, nTre = 0, nPal = 0;
   static Bld *myB[MAXB];
   int nB = 0, nbld = 0, nA = 0, nS = 0;
   int nbType[NUM_BLD] = {0}, ndType[NUM_BLD] = {0};
@@ -1516,7 +1525,7 @@ static void aiThink(AI *ai) {
     else if (u->raid && UDEF[u->type].soldier) raiders[nR++] = u;
     else if (UDEF[u->type].soldier && !UDEF[u->type].water) {
       army[nA++] = u;
-      switch (u->type) { case U_SWORDSMAN: nSword++; break; case U_SPEARMAN: nSpear++; break; case U_ARCHER: nArcher++; break; case U_CAVALRY: nCav++; break; case U_WARDEN: nWarden++; break; case U_CATAPULT: nCat++; break; case U_WIZARD: nWiz++; break; default: break; }
+      switch (u->type) { case U_SWORDSMAN: nSword++; break; case U_SPEARMAN: nSpear++; break; case U_ARCHER: nArcher++; break; case U_CAVALRY: nCav++; break; case U_WARDEN: nWarden++; break; case U_CATAPULT: nCat++; break; case U_WIZARD: nWiz++; break; case U_TREANT: nTre++; break; case U_PALADIN: nPal++; break; default: break; }
     }
     if (u->type == U_WARSHIP) ships[nS++] = u;
   }
@@ -1645,9 +1654,10 @@ static void aiThink(AI *ai) {
     else if (b->type == B_ARCHERY) { type = U_ARCHER; if (counter && eCav * 2 >= eSold && nArcher >= 4) type = -1; }     /* no more archers into a cavalry army */
     else if (b->type == B_LODGE) {                                                    /* Ironwood: wardens screen the archers, and answer cavalry */
       if (ai->diff >= 1 && (nWarden * 4 < nArcher + 2 || (counter && eCav * 3 >= eSold))) type = U_WARDEN;
+      else if (ai->diff >= 1 && nA >= 10 && nTre < 1 + ai->waveId && nTre < 4 && !(counter && eArcher * 2 < eSold)) type = U_TREANT;
     }
     else if (b->type == B_WIZARDTOWER) { if (ai->diff >= 1 && nA >= 8 && nWiz < 1 + ai->waveId && nWiz < 4) type = U_WIZARD; }
-    else if (b->type == B_STABLE) { type = U_CAVALRY; if (counter && eSpear * 2 >= eSold && nCav >= 3) type = -1; }  /* nor cavalry into spears */
+    else if (b->type == B_STABLE) { type = U_CAVALRY; if (ai->diff >= 1 && teams[id].fac == 2 && nA >= 10 && nPal < 1 + ai->waveId && nPal < 4) type = U_PALADIN; if (counter && eSpear * 2 >= eSold && nCav + nPal >= 3) type = -1; }  /* nor cavalry into spears */
     else if (b->type == B_SIEGECAMP) {                                                /* Sunhold: a couple of catapults per wave */
       if (ai->diff >= 1 && nA >= 8 && nCat < 2 + ai->waveId && nCat < 5) type = U_CATAPULT;
     }
@@ -1678,6 +1688,19 @@ static void aiThink(AI *ai) {
     if (team->up[TECH_WEAPONS] > team->up[TECH_ARMOR]) { order[0] = TECH_ARMOR; order[1] = TECH_WEAPONS; }
     for (int k = 0; k < 2; k++) {
       int t = order[k];
+      int lvl = team->up[t] + techLevelPending(id, t);
+      if (lvl >= TDEF[t].max) continue;
+      int c[4]; techCost(t, lvl, c);
+      if (R[R_FOOD] >= c[R_FOOD] + 150 && R[R_GOLD] >= c[R_GOLD] + 100) { queueTech(b, t); break; }
+    }
+  }
+
+  for (int i = 0; i < nbld; i++) {                                 /* faction upgrades at the Hunters Lodge / Siege Camp */
+    Bld *b = myB[i];
+    if ((b->type != B_LODGE && b->type != B_SIEGECAMP) || !b->done || b->qlen || ai->diff < 1 || nA < 8) continue;
+    for (int k = 0; k < 2; k++) {
+      int t = BDEF[b->type].research[k];
+      if (t < 0) continue;
       int lvl = team->up[t] + techLevelPending(id, t);
       if (lvl >= TDEF[t].max) continue;
       int c[4]; techCost(t, lvl, c);
@@ -1985,7 +2008,7 @@ EXPORT("g_winner") int g_winner(void) { return winner; }
 #define P_STRIDE 8
 #define E_STRIDE 9
 #define EV_STRIDE 6
-#define T_STRIDE 8
+#define T_STRIDE 12
 static float snapU[MAXU * U_STRIDE], snapB[MAXB * B_STRIDE], snapN[MAXN * N_STRIDE];
 static float snapP[MAXP * P_STRIDE], snapE[MAXE * E_STRIDE], snapEv[MAXEV * EV_STRIDE], snapT[2 * T_STRIDE + 2];
 static int snapCount[6];
@@ -2060,7 +2083,7 @@ EXPORT("g_snapshot") void g_snapshot(void) {
   for (int t = 0; t < 2; t++) {
     float *o = &snapT[t * T_STRIDE];
     o[0] = (float)teams[t].res[0]; o[1] = (float)teams[t].res[1]; o[2] = (float)teams[t].res[2]; o[3] = (float)teams[t].res[3];
-    o[4] = teams[t].popUsed; o[5] = teams[t].popCap; o[6] = teams[t].up[0]; o[7] = teams[t].up[1];
+    o[4] = teams[t].popUsed; o[5] = teams[t].popCap; for (int k = 0; k < NUM_TECH && k < 6; k++) o[6 + k] = teams[t].up[k];
   }
   snapT[2 * T_STRIDE] = (float)game_time; snapT[2 * T_STRIDE + 1] = (float)winner;
   snapCount[0] = nu; snapCount[1] = nb; snapCount[2] = nn; snapCount[3] = np; snapCount[4] = ne; snapCount[5] = nev;

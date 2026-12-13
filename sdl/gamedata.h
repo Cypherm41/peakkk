@@ -2,7 +2,7 @@
 #ifndef GAMEDATA_H
 #define GAMEDATA_H
 
-static const char *UNIT_NAME[9] = {
+static const char *UNIT_NAME[11] = {
   /* builder */ "Builder",
   /* swordsman */ "Swordsman",
   /* spearman */ "Spearman",
@@ -12,8 +12,10 @@ static const char *UNIT_NAME[9] = {
   /* warden */ "Warden",
   /* catapult */ "Catapult",
   /* wizard */ "Wizard",
+  /* treant */ "Treant",
+  /* paladin */ "Paladin",
 };
-static const char *UNIT_DESC[9] = {
+static const char *UNIT_DESC[11] = {
   /* builder */ "Gathers wood, food, gold and stone, builds and repairs. Weak in a fight.",
   /* swordsman */ "Sturdy melee infantry. Strong against spearmen and buildings, weak to archers.",
   /* spearman */ "Cheap infantry with a long reach. Devastating against cavalry; loses to swordsmen.",
@@ -23,6 +25,8 @@ static const char *UNIT_DESC[9] = {
   /* warden */ "Ironwood skirmisher (Hunters Lodge). Fast, hardy and good against cavalry; shorter reach than an archer.",
   /* catapult */ "Sunhold siege engine (Siege Camp). Hurls boulders at buildings and troops from afar; slow and helpless up close.",
   /* wizard */ "Frail spellcaster (Wizard Tower). Hurls magic bolts and can cast Fireball, an area blast, from far away.",
+  /* treant */ "Ironwood forest guardian (Hunters Lodge). A slow, towering bruiser that shrugs off arrows; spearmen and siege handle it best.",
+  /* paladin */ "Sunhold heavy cavalry (Stable). Golden plate makes it a charging wall of steel; spearmen are still its bane.",
 };
 static const char *BLD_NAME[13] = {
   /* towncenter */ "Town Center",
@@ -46,21 +50,29 @@ static const char *BLD_DESC[13] = {
   /* storehouse */ "Drop-off point for all resources. Build it next to forests, mines and farms.",
   /* barracks */ "Trains Swordsmen.",
   /* archery */ "Trains Archers.",
-  /* stable */ "Trains Cavalry.",
+  /* stable */ "Trains Cavalry. Sunhold also trains Paladins here.",
   /* blacksmith */ "Researches weapon and armor upgrades for all your soldiers.",
   /* port */ "Must be built on the lake shore. Trains Warships.",
   /* tower */ "Defensive tower that shoots arrows at nearby enemies.",
-  /* lodge */ "Ironwood only. Trains Wardens.",
-  /* siegecamp */ "Sunhold only. Builds Catapults.",
+  /* lodge */ "Ironwood only. Trains Wardens and Treants; researches Ironwood upgrades.",
+  /* siegecamp */ "Sunhold only. Builds Catapults; researches Sunhold upgrades.",
   /* wizardtower */ "Trains Wizards, who hurl fireballs from afar.",
 };
-static const char *TECH_NAME[2] = {
+static const char *TECH_NAME[6] = {
   /* weapons */ "Forged Weapons",
   /* armor */ "Plate Armor",
+  /* fletching */ "Ironwood Fletching",
+  /* stride */ "Woodland Stride",
+  /* siegecraft */ "Siegecraft",
+  /* discipline */ "Legion Discipline",
 };
-static const char *TECH_DESC[2] = {
+static const char *TECH_DESC[6] = {
   /* weapons */ "+2 attack for all soldiers (per level).",
   /* armor */ "+1 melee and pierce armor for all soldiers (per level).",
+  /* fletching */ "Rangers: +15% damage for archers and wardens (per level).",
+  /* stride */ "Rangers: +8% movement speed for all soldiers (per level).",
+  /* siegecraft */ "Legion: +20% damage for catapults and warships (per level).",
+  /* discipline */ "Legion: +10% damage for swordsmen, spearmen, cavalry and paladins (per level).",
 };
 static const char *NODE_NAME[3] = {
   /* tree */ "Tree",

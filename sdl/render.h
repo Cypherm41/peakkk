@@ -424,6 +424,18 @@ static void draw_unit(const FUnit *u, int selected) {
       l_ellipse(sx, top - 2, 2.6f, 2.6f, 0xd6e8ff, 1);
       break;
     }
+    case U_TREANT: {
+      u_legs(t, mv, 0x4a3320);
+      l_rect(-7, -25 - bob, 14, 21, 0x6b4a2a, 1);
+      l_rect(-3, -25 - bob, 1.6f, 21, 0x54391f, 1); l_rect(2.5f, -23 - bob, 1.4f, 18, 0x54391f, 1);
+      l_rect(-7, -14 - bob, 14, 2.6f, TC, 1);
+      float aw = sw * 9;
+      l_line(7, -20 - bob, 14 + aw, -24 - bob + aw * 0.3f, 3.2f, 0x5a3d1e, 1); l_line(-7, -20 - bob, -13, -15 - bob, 3.2f, 0x5a3d1e, 1);
+      l_ellipse(-7, -31 - bob, 7.5f, 7.5f, 0x2f6a2a, 1); l_ellipse(6, -32 - bob, 7, 7, 0x2f6a2a, 1); l_ellipse(0, -38 - bob, 8, 8, 0x2f6a2a, 1);
+      l_ellipse(-5, -33 - bob, 4, 4, 0x4f8f36, 1); l_ellipse(5, -35 - bob, 4, 4, 0x4f8f36, 1); l_ellipse(1, -40 - bob, 4.5f, 4.5f, 0x4f8f36, 1);
+      l_rect(-4, -22 - bob, 2.2f, 2.2f, 0xffe27a, 1); l_rect(2, -22 - bob, 2.2f, 2.2f, 0xffe27a, 1);
+      break;
+    }
     case U_WARDEN: {
       u_legs(t, mv, 0x2f3a22);
       l_rect(-4.2f, -15 - bob, 8.4f, 10, TC, 1);
@@ -452,7 +464,7 @@ static void draw_unit(const FUnit *u, int selected) {
       mx_pop();
       break;
     }
-    case U_CAVALRY: {
+    case U_CAVALRY: case U_PALADIN: {
       float gal = mv ? sinf(t * 10) : 0, ag = fabsf(gal);
       static const float legsx[4][2] = { { -8, 0 }, { -5, 1.6f }, { 6, 0.8f }, { 9, 2.4f } };
       for (int i = 0; i < 4; i++) { float sv = mv ? sinf(t * 10 + legsx[i][1]) * 4 : 0; l_line_cap(legsx[i][0], -8, legsx[i][0] + sv, 0, 2.6f, 0x3b2412, 1); }
@@ -467,6 +479,13 @@ static void draw_unit(const FUnit *u, int selected) {
       float th = sw * 8;
       l_line(3, ry + 4, 22 + th, ry - 2 + th * 0.1f, 1.9f, 0x8a6a3a, 1);
       l_tri(22 + th, ry - 2 + th * 0.1f, 27 + th, ry - 1.5f + th * 0.1f, 22 + th, ry - 4 + th * 0.1f, 0xe4eaee, 1);
+      if (u->type == U_PALADIN) {                         /* golden barding, helm and plume */
+        l_ellipse(-1, -11 - ag, 10, 5.4f, 0xd6dde6, 1);
+        l_rect(-4.5f, ry - 1, 9, 5, 0xf4f6fa, 1); l_rect(-4.5f, ry + 4, 9, 1.4f, 0xb8c2ce, 1);
+        l_rect(-8, -12 - ag, 14, 2.2f, TC, 1); l_rect(-4.5f, ry + 1.5f, 9, 1.8f, TC, 1);
+        l_rect(-4, ry - 6, 8, 4, 0xd6dde6, 1);
+        l_tri(0, ry - 6, -8, ry - 15, -2, ry - 9, 0xd83a2a, 1); l_tri(0, ry - 6, -2, ry - 9, 4, ry - 15, 0xd83a2a, 1);
+      }
       break;
     }
     case U_WARSHIP: {

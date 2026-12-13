@@ -51,7 +51,7 @@ static int nUnits, nBlds, nNodes, nProjs, nEffs;
 static FEvent evQueue[SIM_MAXEV * 4];
 static int nEvQueue;
 
-static struct { float res[4]; int popUsed, popCap, upWeapons, upArmor; } mTeam[2];
+static struct { float res[4]; int popUsed, popCap, upWeapons, upArmor, up[NUM_TECH]; } mTeam[2];
 static float mTime;
 static int mWinner = -1;
 
@@ -85,7 +85,7 @@ static void model_sync(void) {
   for (int t = 0; t < 2; t++) {
     const float *o = T + t * T_STRIDE;
     for (int r = 0; r < 4; r++) mTeam[t].res[r] = o[r];
-    mTeam[t].popUsed = (int)o[4]; mTeam[t].popCap = (int)o[5]; mTeam[t].upWeapons = (int)o[6]; mTeam[t].upArmor = (int)o[7];
+    mTeam[t].popUsed = (int)o[4]; mTeam[t].popCap = (int)o[5]; mTeam[t].upWeapons = (int)o[6]; mTeam[t].upArmor = (int)o[7]; for (int k = 0; k < NUM_TECH && k < 6; k++) mTeam[t].up[k] = (int)o[6 + k];
   }
   mTime = T[2 * T_STRIDE];
   mWinner = (int)T[2 * T_STRIDE + 1];

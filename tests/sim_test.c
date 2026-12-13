@@ -401,6 +401,29 @@ static void test_veterancy(void) {
   g_set_faction(0, 0); g_set_faction(1, 0);
 }
 
+static void test_faction_content(void) {
+  Bld fake; __builtin_memset(&fake, 0, sizeof fake); fake.done = 1; fake.id = 1;
+  g_set_faction(0, 1); g_set_faction(1, 2); g_init(31, 1, 0);
+  teams[0].res[R_FOOD] = teams[0].res[R_WOOD] = teams[0].res[R_GOLD] = 5000; teams[1].res[R_FOOD] = teams[1].res[R_WOOD] = teams[1].res[R_GOLD] = 5000;
+  teams[0].popCap = teams[1].popCap = 200;
+  fake.team = 0; fake.type = B_LODGE; CHECK(queueUnit(&fake, U_TREANT) == ERR_NONE, "Rangers train Treants at the Hunters Lodge");
+  fake.team = 1; fake.qlen = 0; CHECK(queueUnit(&fake, U_TREANT) == ERR_CANTTRAIN, "Legion cannot train Treants");
+  fake.type = B_STABLE; fake.qlen = 0; CHECK(queueUnit(&fake, U_PALADIN) == ERR_NONE, "Legion train Paladins at the Stable");
+  fake.team = 0; fake.qlen = 0; CHECK(queueUnit(&fake, U_PALADIN) == ERR_CANTTRAIN && queueUnit(&fake, U_CAVALRY) == ERR_NONE, "Rangers cannot train Paladins but still train cavalry");
+  fake.team = 0; fake.type = B_LODGE; fake.qlen = 0; CHECK(queueTech(&fake, TECH_FLETCHING) == ERR_NONE && queueTech(&fake, TECH_STRIDE) == ERR_NONE, "Lodge researches Ironwood upgrades");
+  fake.team = 1; fake.type = B_SIEGECAMP; fake.qlen = 0; CHECK(queueTech(&fake, TECH_SIEGECRAFT) == ERR_NONE && queueTech(&fake, TECH_DISCIPLINE) == ERR_NONE, "Siege Camp researches Sunhold upgrades");
+  /* effects */
+  teams[0].up[TECH_FLETCHING] = 2; teams[0].up[TECH_STRIDE] = 2; teams[1].up[TECH_SIEGECRAFT] = 1; teams[1].up[TECH_DISCIPLINE] = 2;
+  CHECK(techAtkMul(0, U_ARCHER) > 1.29 && techAtkMul(0, U_SWORDSMAN) == 1.0, "Fletching boosts archers only");
+  CHECK(techAtkMul(1, U_CATAPULT) > 1.19 && techAtkMul(1, U_SWORDSMAN) > 1.19 && techAtkMul(1, U_ARCHER) == 1.0, "Siegecraft and Discipline apply to the right units");
+  CHECK(techSpdMul(0, U_SWORDSMAN) > 1.15 && techSpdMul(0, U_BUILDER) == 1.0, "Woodland Stride speeds soldiers, not builders");
+  int tr = g_debug_spawn(0, U_TREANT, 40.5, 40.5), ar = g_debug_spawn(1, U_ARCHER, 41.5, 40.5);
+  CHECK(U(tr)->maxHp > 200, "Treant is sturdy");
+  (void)ar;
+  g_set_faction(0, 0); g_set_faction(1, 0); g_init(32, 1, 0);
+  g_snapshot(); CHECK(g_layout(6) == T_STRIDE, "team snapshot stride matches");
+}
+
 int main(int argc, char **argv) {
   double minutes = argc > 1 ? atof(argv[1]) : 25;
   uint32_t seed = argc > 2 ? (uint32_t)atoi(argv[2]) : 12345;
@@ -416,6 +439,7 @@ int main(int argc, char **argv) {
   for (int d = 0; d < 3; d++) run_passive(d);
   test_faction_units();
   test_veterancy();
+  test_faction_content();
   run_hidden(2);
   printf(failures ? "\n%d FAILURE(S)\n" : "\nALL OK\n", failures);
   return failures ? 1 : 0;

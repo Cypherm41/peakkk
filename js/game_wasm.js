@@ -23,11 +23,11 @@ const gameReady = (async () => {
   const { instance } = await WebAssembly.instantiate(bytes, {});
   _X = instance.exports; _mem = _X.memory;
   // Make sure JS and C agree on the snapshot layout.
-  const expect = [23, 34, 6, 8, 9, 6, 8];
+  const expect = [23, 34, 6, 8, 9, 6, 12];
   expect.forEach((v, i) => { if (_X.g_layout(i) !== v) throw new Error('wasm snapshot layout mismatch at ' + i); });
 })();
 
-const U_STRIDE = 23, B_STRIDE = 34, N_STRIDE = 6, P_STRIDE = 8, E_STRIDE = 9, EV_STRIDE = 6, T_STRIDE = 8;
+const U_STRIDE = 23, B_STRIDE = 34, N_STRIDE = 6, P_STRIDE = 8, E_STRIDE = 9, EV_STRIDE = 6, T_STRIDE = 12;
 const STATE_NAMES = ['idle', 'move', 'attackmove', 'attack', 'gather', 'build', 'cast'];
 const SUB_NAMES = [null, 'toRes', 'work', 'toDrop'];
 const DUST_COLORS = ['#6b4a2b', '#8a7a5a', '#7a6a52'];
@@ -65,7 +65,7 @@ class Game {
 
     this.units = []; this.buildings = []; this.nodes = []; this.projectiles = []; this.effects = []; this.events = [];
     this.time = 0; this.winner = null;
-    this.teams = TEAMS.map((t) => ({ ...t, res: { food: 0, wood: 0, gold: 0, stone: 0 }, popUsed: 0, popCap: 0, up: { weapons: 0, armor: 0 } }));
+    this.teams = TEAMS.map((t) => ({ ...t, res: { food: 0, wood: 0, gold: 0, stone: 0 }, popUsed: 0, popCap: 0, up: Object.fromEntries(TECH_KEYS.map((k) => [k, 0])) }));
     this.terrain = new Uint8Array(_mem.buffer, _X.g_terrain(), MAP_W * MAP_H);
     this.lake = new Uint8Array(_mem.buffer, _X.g_lake(), MAP_W * MAP_H);
     this.shade = new Uint8Array(_mem.buffer, _X.g_shade(), MAP_W * MAP_H);
@@ -103,7 +103,7 @@ class Game {
     for (let t = 0; t < 2; t++) {
       const o = t * T_STRIDE, tm = this.teams[t];
       tm.res.food = T[o]; tm.res.wood = T[o + 1]; tm.res.gold = T[o + 2]; tm.res.stone = T[o + 3];
-      tm.popUsed = T[o + 4]; tm.popCap = T[o + 5]; tm.up.weapons = T[o + 6]; tm.up.armor = T[o + 7];
+      tm.popUsed = T[o + 4]; tm.popCap = T[o + 5]; TECH_KEYS.forEach((k, j) => { tm.up[k] = T[o + 6 + j]; });
     }
     this.time = T[2 * T_STRIDE];
     const w = T[2 * T_STRIDE + 1]; this.winner = w < 0 ? null : w;
