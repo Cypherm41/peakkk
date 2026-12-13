@@ -35,7 +35,7 @@
 #define MAXORD 640
 #define MAXEV 96
 
-enum { T_GRASS = 0, T_WATER = 1, T_SAND = 2 };
+enum { T_GRASS = 0, T_WATER = 1, T_SAND = 2, T_CLIFF = 3 };
 enum { S_IDLE = 0, S_MOVE, S_ATTACKMOVE, S_ATTACK, S_GATHER, S_BUILD, S_CAST };
 /* wizard Fireball: area blast, ignores armor (buildings take 40%) */
 #define FIREBALL_RANGE 9.0
@@ -224,7 +224,7 @@ static int occFarm(int id) { Bld *b = B(id); return b && b->type == B_FARM; }
 static int passLand(int x, int y) {
   if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return 0;
   int i = y * MAP_W + x;
-  if (terrain[i] == T_WATER) return 0;
+  if (terrain[i] == T_WATER || terrain[i] == T_CLIFF) return 0;
   int o = occ[i];
   return !o || occFarm(o);
 }
@@ -262,6 +262,54 @@ static void cluster(int type, double cx, double cy, int count, double radius) {
     int x = fl(cx + d_cos(a) * r), y = fl(cy + d_sin(a) * r);
     if (!isFreeLand(x, y) || nearBase(x, y, 5.5)) continue;
     addNode(type, x, y); placed++;
+  }
+}
+
+/* Rock ridges (impassable cliffs): short wall segments with deliberate gaps, laid out in point-symmetric pairs
+   so neither base is favoured. Falls back to open ground if they would ever cut the bases apart. */
+static int landConnected(int ax, int ay, int bx, int by) {
+  static int q[MAP_W * MAP_H]; static uint8_t seen[MAP_W * MAP_H];
+  for (int i = 0; i < MAP_W * MAP_H; i++) seen[i] = 0;
+  int h = 0, t = 0; q[t++] = ay * MAP_W + ax; seen[ay * MAP_W + ax] = 1;
+  while (h < t) {
+    int i = q[h++], x = i % MAP_W, y = i / MAP_W;
+    if (x == bx && y == by) return 1;
+    static const int D4[4][2] = { {1,0}, {-1,0}, {0,1}, {0,-1} };
+    for (int k = 0; k < 4; k++) {
+      int nx = x + D4[k][0], ny = y + D4[k][1];
+      if (nx < 0 || ny < 0 || nx >= MAP_W || ny >= MAP_H) continue;
+      int j = ny * MAP_W + nx;
+      if (seen[j] || terrain[j] == T_WATER || terrain[j] == T_CLIFF) continue;
+      seen[j] = 1; q[t++] = j;
+    }
+  }
+  return 0;
+}
+static void genRidges(int count) {
+  static const int DIR[8][2] = { {1,0}, {0,1}, {1,1}, {1,-1}, {-1,0}, {0,-1}, {-1,-1}, {-1,1} };
+  for (int n = 0, tries = 0; n < count && tries < count * 20; tries++) {
+    int x = 8 + (int)(rnd() * (MAP_W - 16)), y = 8 + (int)(rnd() * (MAP_H - 16));
+    int dir = (int)(rnd() * 4), len = 7 + (int)(rnd() * 9);
+    if (nearBase(x, y, 14) || nearBase(MAP_W - 1 - x, MAP_H - 1 - y, 14)) continue;
+    int placed = 0;
+    for (int s = 0; s < len; s++) {
+      int cx = x + DIR[dir][0] * s, cy = y + DIR[dir][1] * s;
+      if (s % 6 == 5) continue;                                   /* a gap every few tiles */
+      for (int w = 0; w < 2; w++) {                               /* two tiles thick */
+        int tx = cx + (w ? (DIR[dir][1] != 0 ? 1 : 0) : 0), ty = cy + (w ? (DIR[dir][1] == 0 ? 1 : 0) : 0);
+        for (int m = 0; m < 2; m++) {
+          int px = m ? MAP_W - 1 - tx : tx, py = m ? MAP_H - 1 - ty : ty;
+          if (px < 3 || py < 3 || px >= MAP_W - 3 || py >= MAP_H - 3 || nearBase(tx, ty, 13) || nearBase(MAP_W - 1 - tx, MAP_H - 1 - ty, 13)) continue;
+          if (terrain[py * MAP_W + px] != T_GRASS) continue;
+          terrain[py * MAP_W + px] = T_CLIFF; placed++;
+        }
+      }
+    }
+    if (placed) n++;
+  }
+  /* the bases, and the middle of the map, must stay connected */
+  if (!landConnected(base_x[0] + 1, base_y[0] + 1, base_x[1] + 1, base_y[1] + 1)) {
+    for (int i = 0; i < MAP_W * MAP_H; i++) if (terrain[i] == T_CLIFF) terrain[i] = T_GRASS;
   }
 }
 
@@ -328,6 +376,7 @@ static void generateMap(void) {
     }
   }
   }
+  if (mapType == 5) genRidges(11);
   /* base resources, mirrored for the second team */
   for (int i = 0; i < 2; i++) {
     int s = i == 0 ? 1 : -1, bx = base_x[i], by = base_y[i];
@@ -336,6 +385,7 @@ static void generateMap(void) {
     cluster(N_TREE, bx + 6 * s, by - 4, 10, 2.4);
     cluster(N_GOLD, bx + 3 * s, by - 8, 5, 1.8);
     cluster(N_STONE, bx + 3 * s, by + 8, 4, 1.7);
+    cluster(N_BERRIES, bx + 9 * s, by + 3, 5, 1.8);        /* a berry patch near each base */
   }
   if (mapType == 0) {
   cluster(N_GOLD, 36, 8, 6, 2.2); cluster(N_GOLD, 36, 64, 6, 2.2);
@@ -348,6 +398,8 @@ static void generateMap(void) {
     cluster(N_GOLD, 22, 12, 4, 1.8); cluster(N_GOLD, 50, 60, 4, 1.8);
     cluster(N_STONE, 36, 36, 3, 1.5);
   }
+  if (mapType == 0) { cluster(N_BERRIES, 36, 14, 5, 1.8); cluster(N_BERRIES, 36, 58, 5, 1.8); }
+  else { cluster(N_BERRIES, 36, 29, 5, 1.8); cluster(N_BERRIES, 36, 43, 5, 1.8); }
   if (mapType == 4) {
     /* forest density is normalised so every seed gets about the same number of trees (well under the node cap) */
     int q = 0;
@@ -632,7 +684,7 @@ static int canPlace(int type, int x, int y, int margin) {
     if (tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H) { if (inside) return 0; continue; }
     int idx = ty * MAP_W + tx;
     if (inside) {
-      if (terrain[idx] == T_WATER || occ[idx]) return 0;
+      if (terrain[idx] == T_WATER || terrain[idx] == T_CLIFF || occ[idx]) return 0;
     } else {
       Bld *o = B(occ[idx]);
       if (o && o->type != B_FARM) return 0;
@@ -1571,6 +1623,8 @@ static void aiThink(AI *ai) {
     int kind = 0; double bestDef = -1e9;
     for (int k = 0; k < 4; k++) { double def = w[k] * total - cnt[k]; if (def > bestDef) { bestDef = def; kind = k; } }
     if (kind == R_FOOD) {
+      Node *bush = findNearestNode(R_FOOD, u->x, u->y, 13);          /* free food first: berry bushes close to the builder */
+      if (bush) { int one[1] = { u->id }; orderGather(one, 1, bush->id); cnt[R_FOOD]++; continue; }
       Bld *farm = nearestFarm(u->x, u->y, id, 30);
       if (farm) { int one[1] = { u->id }; orderGather(one, 1, farm->id); cnt[R_FOOD]++; continue; }
       Unit *one[1] = { u };
@@ -1951,7 +2005,7 @@ EXPORT("g_update") void g_update(double dt) {
 }
 
 /* Selects the terrain for the next g_init: 0 central lake (default), 1 open plains, 2 river with fords, 3 ponds, 4 deep forest. */
-EXPORT("g_set_map") void g_set_map(int m) { mapType = clampi(m, 0, 4); }
+EXPORT("g_set_map") void g_set_map(int m) { mapType = clampi(m, 0, 5); }
 EXPORT("g_init") void g_init(uint32_t seed, int diff, int aiMask) {
   __builtin_memset(units, 0, sizeof(units)); __builtin_memset(blds, 0, sizeof(blds)); __builtin_memset(nodes, 0, sizeof(nodes));
   __builtin_memset(idmap, 0, sizeof(idmap)); __builtin_memset(occ, 0, sizeof(occ)); __builtin_memset(lake, 0, sizeof(lake));

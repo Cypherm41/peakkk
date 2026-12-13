@@ -750,7 +750,7 @@ static void draw_info(void) {
     const FUnit *u = get_unit(id);
     const FBld *b = get_bld(id);
     if (n) {
-      const char *res[3] = { "wood", "gold", "stone" };
+      const char *res[4] = { "wood", "gold", "stone", "food" };
       text(x, y, 2, 0xffe9a8, 1, NODE_NAME[n->type]);
       bar(x, y + 24, iw, 9, n->amt / n->max, hp_color(n->amt / n->max));
       textf(x, y + 40, 2, 0xd9c9a0, 1, "Remaining: %d %s", (int)ceilf(n->amt), res[n->type]);
@@ -976,7 +976,7 @@ static void draw_hover_tip(void) {
     else snprintf(detail, sizeof detail, "Under construction %d%%", (int)floorf(b->progress * 100));
     if (b->team == 1) hc = 0xff8e7e;
   } else if (n) {
-    const char *res[3] = { "wood", "gold", "stone" };
+    const char *res[4] = { "wood", "gold", "stone", "food" };
     snprintf(head, sizeof head, "%s", NODE_NAME[n->type]);
     snprintf(detail, sizeof detail, "%d %s left", (int)ceilf(n->amt), res[n->type]);
   } else return;

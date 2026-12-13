@@ -9,7 +9,7 @@
 #define FARM_SLOTS 3
 #define NUM_UNIT 11
 #define NUM_BLD 13
-#define NUM_NODE 3
+#define NUM_NODE 4
 #define NUM_TECH 6
 #define NUM_CLS 8
 
@@ -40,6 +40,7 @@
 #define N_TREE 0
 #define N_GOLD 1
 #define N_STONE 2
+#define N_BERRIES 3
 #define TECH_WEAPONS 0
 #define TECH_ARMOR 1
 #define TECH_FLETCHING 2
@@ -101,6 +102,7 @@ static const NodeDef NDEF[NUM_NODE] = {
   /* tree */ { 1, 100.0, 1.0 },
   /* gold */ { 2, 500.0, 0.8 },
   /* stone */ { 3, 400.0, 0.8 },
+  /* berries */ { 0, 180.0, 1.1 },
 };
 
 static const TechDef TDEF[NUM_TECH] = {

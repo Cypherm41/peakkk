@@ -74,17 +74,19 @@ static const char *TECH_DESC[6] = {
   /* siegecraft */ "Legion: +20% damage for catapults and warships (per level).",
   /* discipline */ "Legion: +10% damage for swordsmen, spearmen, cavalry and paladins (per level).",
 };
-static const char *NODE_NAME[3] = {
+static const char *NODE_NAME[4] = {
   /* tree */ "Tree",
   /* gold */ "Gold Mine",
   /* stone */ "Stone Quarry",
+  /* berries */ "Berry Bush",
 };
-static const char *MAP_NAME[5] = {
+static const char *MAP_NAME[6] = {
   /* lake */ "Central Lake",
   /* plains */ "Open Plains",
   /* river */ "Twin Fords",
   /* ponds */ "Pond Country",
   /* forest */ "Deep Forest",
+  /* highlands */ "Highlands",
 };
 static const char *FAC_NAME[2] = {
   /* rangers */ "Ironwood Rangers",
@@ -95,12 +97,13 @@ static const char *FAC_DESC[2] = {
   /* legion */ "Swordsmen +15% health and +10% damage, cavalry +10% health and +8% speed. Unique: Catapult siege engine.",
 };
 #define FAC_COUNT 2
-static const char *MAP_DESC[5] = {
+static const char *MAP_DESC[6] = {
   /* lake */ "Classic. A big lake splits the middle; build Ports and fight on the water.",
   /* plains */ "No water, wide open ground and sparse groves. Wood is scarce, armies move fast.",
   /* river */ "A winding river with three fords. Hold the crossings or sail the river.",
   /* ponds */ "Scattered ponds break up the land. Lots of room to expand, lots of detours.",
   /* forest */ "Thick woods fill the map. Lumber is plentiful; only a narrow road links the bases.",
+  /* highlands */ "No water, but rock ridges wall off the land into passes and choke points. Hold the gaps.",
 };
 static const int MUSIC_A_NOTES[][2] = { { 62, 2 }, { 65, 1 }, { 69, 3 }, { 67, 2 }, { 65, 1 }, { 64, 3 }, { 62, 2 }, { 65, 1 }, { 69, 2 }, { 72, 1 }, { 71, 2 }, { 69, 1 }, { 69, 3 } };
 #define MUSIC_A_COUNT 13
@@ -112,7 +115,7 @@ static const char MUSIC_FORM[] = "AABA";
 #define MUSIC_EIGHTH 0.27f
 #define MUSIC_REST 30
 static const int MUSIC_DRONE[2] = { 38, 45 };
-#define MAP_COUNT 5
+#define MAP_COUNT 6
 
 static const float BLD_HEIGHT[13] = { 44.0f, 20.0f, 2.0f, 18.0f, 28.0f, 26.0f, 26.0f, 26.0f, 24.0f, 54.0f, 26.0f, 24.0f, 52.0f };
 

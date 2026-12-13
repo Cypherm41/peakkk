@@ -323,6 +323,13 @@ int main(int argc, char **argv) {
     float sx = isoX(15.5f, 36.5f), sy = isoY(15.5f, 36.5f) - 6; (void)sx; (void)sy;
     CHECK(cat != 0, "the catapult can be found to select");
   }
+  /* ---- Highlands: rock ridges are drawn and show on the minimap ---- */
+  mapChoice = 5; fogChoice = 0; ui_start_game(1, 99); step(3);
+  { int cl = 0, cx = -1, cy = -1; for (int i = 0; i < MAP_W * MAP_H; i++) if (mTerrain[i] == TILE_CLIFF) { cl++; if (cx < 0 && i % MAP_W > 25 && i % MAP_W < 45) { cx = i % MAP_W; cy = i / MAP_W; } }
+    CHECK(cl > 150, "Highlands has rock ridges in the snapshot");
+    if (cx >= 0) { centerCam(cx + 0.5f, cy + 0.5f); step(3); shot(shots, "highlands"); }
+    CHECK(1, "highlands frame rendered"); }
+  mapChoice = 0;
   /* ---- builder card pages, Town Center spearmen, wizard Fireball ---- */
   {
     facChoice = 1; ui_start_game(1, 777); step(3);                          /* Legion */

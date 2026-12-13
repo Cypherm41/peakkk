@@ -181,6 +181,7 @@ const isWorker = (u) => u.def.role === 'worker';
 /* ------------------------------- Terrain draw ---------------------------- */
 
 const GRASS = ['#4f8b3b', '#4b8637', '#53913e', '#487f38', '#579541', '#4d8939'];
+const ROCKTOP = ['#8a857d', '#807b73', '#928d85', '#7b766f', '#99948b', '#85807a'];
 const SAND = ['#cdb878', '#c8b270', '#d2bd80', '#c9b474', '#d0ba7c', '#cbb676'];
 
 function drawTerrain(vis, now) {
@@ -194,6 +195,13 @@ function drawTerrain(vis, now) {
       ctx.beginPath();
       ctx.moveTo(cx, cy - 0.6); ctx.lineTo(cx + 32.8, cy + 16); ctx.lineTo(cx, cy + 32.6); ctx.lineTo(cx - 32.8, cy + 16);
       ctx.closePath(); ctx.fill();
+      if (t === T_CLIFF) {                                   // rock ridge: a raised block with shaded sides
+        const H = 10 + (g.shade[i] % 3) * 2;
+        ctx.fillStyle = '#58534c'; ctx.beginPath(); ctx.moveTo(cx - 32.8, cy + 16 - H); ctx.lineTo(cx, cy + 32.6 - H); ctx.lineTo(cx, cy + 32.6); ctx.lineTo(cx - 32.8, cy + 16); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#46423d'; ctx.beginPath(); ctx.moveTo(cx, cy + 32.6 - H); ctx.lineTo(cx + 32.8, cy + 16 - H); ctx.lineTo(cx + 32.8, cy + 16); ctx.lineTo(cx, cy + 32.6); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = ROCKTOP[g.shade[i]]; ctx.beginPath(); ctx.moveTo(cx, cy - 0.6 - H); ctx.lineTo(cx + 32.8, cy + 16 - H); ctx.lineTo(cx, cy + 32.6 - H); ctx.lineTo(cx - 32.8, cy + 16 - H); ctx.closePath(); ctx.fill();
+        continue;
+      }
       if (t === T_WATER && ((x * 13 + y * 7) % 5 === 0)) {
         const s = Math.sin(now * 1.6 + x * 0.9 + y * 0.7);
         if (s > 0.1) {
@@ -230,6 +238,15 @@ function drawTree(n) {
     ctx.fillStyle = cols[1];
     ctx.beginPath(); ctx.moveTo(cx, yb - hh); ctx.lineTo(cx + w, yb); ctx.lineTo(cx + w * 0.1, yb); ctx.closePath(); ctx.fill();
   }
+}
+function drawBerries(n) {
+  const cx = isoX(n.x + 0.5, n.y + 0.5), cy = isoY(n.x + 0.5, n.y + 0.5) + 6;
+  const f = 0.6 + 0.4 * (n.amt / n.max);
+  ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(cx, cy, 11 * f, 4.5 * f, 0, 0, 6.3); ctx.fill();
+  for (const [dx, dy, r, c] of [[-5, -4, 7, '#2f6b2c'], [5, -3, 6.5, '#2a6128'], [0, -9, 7.5, '#3f8a38']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(cx + dx * f, cy + dy * f, r * f, 0, 6.3); ctx.fill(); }
+  ctx.fillStyle = '#d4435a';
+  const nb = Math.max(2, Math.ceil(7 * n.amt / n.max));
+  for (let k = 0; k < nb; k++) { const a = k * 2.4 + n.id; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 7 * f, cy - 6 * f + Math.sin(a * 1.7) * 5 * f, 1.7, 0, 6.3); ctx.fill(); }
 }
 function drawRocks(n) {
   const cx = isoX(n.x + 0.5, n.y + 0.5), cy = isoY(n.x + 0.5, n.y + 0.5) + 6;
@@ -718,7 +735,7 @@ function render() {
     const d = BUILDING_DEFS[placing.type];
     for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) {
       const tx = placing.x + i, ty = placing.y + j;
-      const ok = tx >= 0 && ty >= 0 && tx < MAP_W && ty < MAP_H && game.terrain[ty * MAP_W + tx] !== T_WATER && !game.occ[ty * MAP_W + tx];
+      const ok = tx >= 0 && ty >= 0 && tx < MAP_W && ty < MAP_H && game.terrain[ty * MAP_W + tx] !== T_WATER && game.terrain[ty * MAP_W + tx] !== T_CLIFF && !game.occ[ty * MAP_W + tx];
       poly([P(tx, ty), P(tx + 1, ty), P(tx + 1, ty + 1), P(tx, ty + 1)], ok && placing.valid ? 'rgba(80,255,120,.38)' : 'rgba(255,70,60,.45)');
     }
   }
@@ -741,7 +758,7 @@ function render() {
   }
   list.sort((a, b) => a._k - b._k);
   for (const e of list) {
-    if (e.kind === 'node') { if (e.type === 'tree') drawTree(e); else drawRocks(e); }
+    if (e.kind === 'node') { if (e.type === 'tree') drawTree(e); else if (e.type === 'berries') drawBerries(e); else drawRocks(e); }
     else if (e.kind === 'building') drawBuilding(e, 0);
     else drawUnit(e, sel.includes(e));
   }
@@ -845,7 +862,7 @@ function buildMiniTerrain() {
   c.fillStyle = '#0b0f0a'; c.fillRect(0, 0, MM_W, MM_H);
   for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
     const t = game.terrain[y * MAP_W + x];
-    c.fillStyle = t === T_WATER ? '#2b69a1' : t === T_SAND ? '#b9a566' : '#3d6e2d';
+    c.fillStyle = t === T_WATER ? '#2b69a1' : t === T_SAND ? '#b9a566' : t === T_CLIFF ? '#85807a' : '#3d6e2d';
     const a = mini(x, y), b = mini(x + 1, y), d = mini(x + 1, y + 1), e = mini(x, y + 1);
     c.beginPath(); c.moveTo(a[0], a[1] - 0.3); c.lineTo(b[0] + 0.4, b[1]); c.lineTo(d[0], d[1] + 0.4); c.lineTo(e[0] - 0.4, e[1]); c.closePath(); c.fill();
   }
@@ -856,7 +873,7 @@ function drawMinimap() {
   if (miniTerrain) mctx.drawImage(miniTerrain, 0, 0);
   for (const n of game.nodes) {
     const p = mini(n.x + 0.5, n.y + 0.5);
-    mctx.fillStyle = n.type === 'tree' ? '#1f4a1c' : n.type === 'gold' ? '#ffd23a' : '#b5b5bd';
+    mctx.fillStyle = n.type === 'tree' ? '#1f4a1c' : n.type === 'gold' ? '#ffd23a' : n.type === 'berries' ? '#d4435a' : '#b5b5bd';
     mctx.fillRect(p[0] - 0.8, p[1] - 0.8, n.type === 'tree' ? 1.6 : 2.4, n.type === 'tree' ? 1.6 : 2.4);
   }
   for (const b of game.buildings) {

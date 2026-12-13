@@ -424,6 +424,35 @@ static void test_faction_content(void) {
   g_snapshot(); CHECK(g_layout(6) == T_STRIDE, "team snapshot stride matches");
 }
 
+static void test_natural_features(void) {
+  g_set_faction(0, 0); g_set_faction(1, 0);
+  for (int m = 0; m < 6; m++) {
+    g_set_map(m); g_init(41 + m, 1, 0);
+    int berries = 0, cliffs = 0;
+    for (int i = 0; i < MAXN; i++) if (nodes[i].id && !nodes[i].dead && nodes[i].type == N_BERRIES) berries++;
+    for (int i = 0; i < MAP_W * MAP_H; i++) cliffs += terrain[i] == T_CLIFF;
+    CHECK(berries >= 12, "every map has berry bushes");
+    CHECK(m == 5 ? cliffs > 150 : cliffs == 0, m == 5 ? "Highlands has rock ridges" : "other maps have no ridges");
+    CHECK(landConnected(base_x[0] + 1, base_y[0] + 1, base_x[1] + 1, base_y[1] + 1), "the bases stay connected over land");
+    for (int i = 0; i < MAP_W * MAP_H; i++) if (terrain[i] == T_CLIFF) { CHECK(!passLand(i % MAP_W, i / MAP_W) && !occ[i], "ridges block movement and hold no resources"); break; }
+  }
+  /* point symmetry keeps the ridges fair */
+  g_set_map(5); g_init(77, 1, 0);
+  int asym = 0; for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) if ((terrain[y * MAP_W + x] == T_CLIFF) != (terrain[(MAP_H - 1 - y) * MAP_W + (MAP_W - 1 - x)] == T_CLIFF)) asym++;
+  CHECK(asym == 0, "Highlands ridges are point-symmetric");
+  /* builders can gather berries and bring the food home */
+  g_init(78, 1, 0);
+  Node *bush = findNearestNode(R_FOOD, base_x[0], base_y[0], 40); CHECK(bush != 0, "a berry bush is near the base");
+  int bid = 0; for (int i = 0; i < MAXU; i++) if (units[i].id && units[i].team == 0 && units[i].type == U_BUILDER) { bid = units[i].id; break; }
+  double f0 = teams[0].res[R_FOOD]; int ids[1] = { bid }; orderGather(ids, 1, bush->id);
+  for (int i = 0; i < 1200; i++) g_update(0.1);
+  CHECK(teams[0].res[R_FOOD] > f0 && bush->amt < bush->max, "builders gather berries for food");
+  /* a full game on Highlands */
+  g_set_map(5); g_init(79, 2, 2); for (int i = 0; i < 6000; i++) g_update(0.1);
+  CHECK(teams[1].popUsed > 12, "the AI builds an army on Highlands");
+  g_set_map(0);
+}
+
 int main(int argc, char **argv) {
   double minutes = argc > 1 ? atof(argv[1]) : 25;
   uint32_t seed = argc > 2 ? (uint32_t)atoi(argv[2]) : 12345;
@@ -440,6 +469,7 @@ int main(int argc, char **argv) {
   test_faction_units();
   test_veterancy();
   test_faction_content();
+  test_natural_features();
   run_hidden(2);
   printf(failures ? "\n%d FAILURE(S)\n" : "\nALL OK\n", failures);
   return failures ? 1 : 0;

@@ -4,7 +4,7 @@
  *
  * Options:
  *   --difficulty easy|normal|hard   difficulty of the Yellow AI (default normal)
- *   --map lake|plains|river|ponds|forest   terrain (default lake)
+ *   --map lake|plains|river|ponds|forest|highlands   terrain (default lake)
  *   --faction 0|1                   Ironwood Rangers (0, default) or Sunhold Legion (1); the AI plays the other
  *   --no-fog                        play with the whole map visible (fog of war is on by default)
  *   --seed N                        map seed (default: random)
@@ -17,7 +17,7 @@
 #include "ui.h"
 
 static void usage(const char *argv0) {
-  printf("usage: %s [--difficulty easy|normal|hard] [--map lake|plains|river|ponds|forest] [--faction 0|1] [--no-fog] [--seed N] [--start] [--size WxH] [--frames N] [--shot FILE.bmp]\n", argv0);
+  printf("usage: %s [--difficulty easy|normal|hard] [--map lake|plains|river|ponds|forest|highlands] [--faction 0|1] [--no-fog] [--seed N] [--start] [--size WxH] [--frames N] [--shot FILE.bmp]\n", argv0);
 }
 
 int main(int argc, char **argv) {
@@ -36,7 +36,7 @@ int main(int argc, char **argv) {
       if (strcmp(d, "easy") && strcmp(d, "normal") && strcmp(d, "hard")) { fprintf(stderr, "unknown difficulty '%s'\n", d); return 2; }
     }
     else if (!strcmp(a, "--map") && i + 1 < argc) {
-      static const char *keys[MAP_COUNT] = { "lake", "plains", "river", "ponds", "forest" };
+      static const char *keys[MAP_COUNT] = { "lake", "plains", "river", "ponds", "forest", "highlands" };
       const char *m = argv[++i]; int found = -1;
       for (int k = 0; k < MAP_COUNT; k++) if (!strcmp(m, keys[k])) found = k;
       if (found < 0) { fprintf(stderr, "unknown map '%s'\n", m); return 2; }

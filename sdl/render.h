@@ -37,6 +37,15 @@ static void draw_terrain(const View *vis) {
       unsigned col = t == TILE_WATER ? (((x + y) & 1) ? 0x2b69a1 : 0x2d6fa9) : t == TILE_SAND ? SAND[mShade[i] % 6] : GRASS[mShade[i] % 6];
       float p[8] = { cx, cy - 0.6f, cx + 32.8f, cy + 16, cx, cy + 32.6f, cx - 32.8f, cy + 16 };
       fill_poly(p, 4, col, 1);
+      if (t == TILE_CLIFF) {                              /* rock ridge: a raised block with shaded sides */
+        static const unsigned top[6] = { 0x8a857d, 0x807b73, 0x928d85, 0x7b766f, 0x99948b, 0x85807a };
+        float H = 10.0f + (mShade[i] % 3) * 2;
+        float l[8] = { cx - 32.8f, cy + 16 - H, cx, cy + 32.6f - H, cx, cy + 32.6f, cx - 32.8f, cy + 16 };
+        float r[8] = { cx, cy + 32.6f - H, cx + 32.8f, cy + 16 - H, cx + 32.8f, cy + 16, cx, cy + 32.6f };
+        float u[8] = { cx, cy - 0.6f - H, cx + 32.8f, cy + 16 - H, cx, cy + 32.6f - H, cx - 32.8f, cy + 16 - H };
+        fill_poly(l, 4, 0x58534c, 1); fill_poly(r, 4, 0x46423d, 1); fill_poly(u, 4, top[mShade[i] % 6], 1);
+        continue;
+      }
       if (t == TILE_WATER && ((x * 13 + y * 7) % 5 == 0)) {
         float s = sinf(gNow * 1.6f + x * 0.9f + y * 0.7f);
         if (s > 0.1f) line(cx - 10 + s * 4, cy + 14, cx + 6 + s * 4, cy + 14, 1.5f, 0xffffff, 0.18f * s);
@@ -66,6 +75,15 @@ static void draw_tree(const FNode *n) {
     fill_tri(cx - w, yb, cx + w, yb, cx, yb - hh, c[0], 1);
     fill_tri(cx, yb - hh, cx + w, yb, cx + w * 0.1f, yb, c[1], 1);
   }
+}
+
+static void draw_berries(const FNode *n) {
+  float cx = isoX(n->x + 0.5f, n->y + 0.5f), cy = isoY(n->x + 0.5f, n->y + 0.5f) + 6;
+  float f = 0.6f + 0.4f * (n->amt / n->max);
+  fill_ellipse(cx, cy, 11 * f, 4.5f * f, 0x000000, 0.22f);
+  fill_ellipse(cx - 5 * f, cy - 4 * f, 7 * f, 7 * f, 0x2f6b2c, 1); fill_ellipse(cx + 5 * f, cy - 3 * f, 6.5f * f, 6.5f * f, 0x2a6128, 1); fill_ellipse(cx, cy - 9 * f, 7.5f * f, 7.5f * f, 0x3f8a38, 1);
+  int nb = (int)ceilf(7 * n->amt / n->max); if (nb < 2) nb = 2;
+  for (int k = 0; k < nb; k++) { float a = k * 2.4f + n->id; fill_ellipse(cx + cosf(a) * 7 * f, cy - 6 * f + sinf(a * 1.7f) * 5 * f, 1.7f, 1.7f, 0xd4435a, 1); }
 }
 
 static void draw_rocks(const FNode *n) {
@@ -575,7 +593,7 @@ static void draw_effect(const FEff *e) {
 /* ------------------------------ placement / picking helpers ------------------------------ */
 
 static int placement_tile_ok(int tx, int ty) {
-  return tx >= 0 && ty >= 0 && tx < MAP_W && ty < MAP_H && mTerrain[ty * MAP_W + tx] != TILE_WATER && !mOcc[ty * MAP_W + tx];
+  return tx >= 0 && ty >= 0 && tx < MAP_W && ty < MAP_H && mTerrain[ty * MAP_W + tx] != TILE_WATER && mTerrain[ty * MAP_W + tx] != TILE_CLIFF && !mOcc[ty * MAP_W + tx];
 }
 
 /* ------------------------------ main render ------------------------------ */
@@ -704,7 +722,7 @@ static void render_world(int mouseX, int mouseY, int dragging, float dragX, floa
   }
   qsort(items, (size_t)ni, sizeof(DrawItem), cmp_item);
   for (int i = 0; i < ni; i++) {
-    if (items[i].kind == K_NODE) { const FNode *n = get_node(items[i].id); if (n->type == N_TREE) draw_tree(n); else draw_rocks(n); }
+    if (items[i].kind == K_NODE) { const FNode *n = get_node(items[i].id); if (n->type == N_TREE) draw_tree(n); else if (n->type == N_BERRIES) draw_berries(n); else draw_rocks(n); }
     else if (items[i].kind == K_BLD) draw_building(get_bld(items[i].id), 0);
     else draw_unit(get_unit(items[i].id), sel_has(items[i].id));
   }
@@ -781,7 +799,7 @@ static void build_mini_terrain(void) {
   screen_begin();
   for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) {
     int t = mTerrain[y * MAP_W + x];
-    unsigned col = t == TILE_WATER ? 0x2b69a1 : t == TILE_SAND ? 0xb9a566 : 0x3d6e2d;
+    unsigned col = t == TILE_WATER ? 0x2b69a1 : t == TILE_SAND ? 0xb9a566 : t == TILE_CLIFF ? 0x85807a : 0x3d6e2d;
     float ax, ay, bx, by, dx, dy, ex, ey;
     mini_pt((float)x, (float)y, &ax, &ay); mini_pt(x + 1.0f, (float)y, &bx, &by); mini_pt(x + 1.0f, y + 1.0f, &dx, &dy); mini_pt((float)x, y + 1.0f, &ex, &ey);
     float p[8] = { ax, ay - 0.3f, bx + 0.4f, by, dx, dy + 0.4f, ex - 0.4f, ey };
@@ -801,7 +819,7 @@ static void draw_minimap(float ox, float oy) {
     const FNode *n = &mNodes[i];
     float px, py; mini_pt(n->x + 0.5f, n->y + 0.5f, &px, &py);
     float s = n->type == N_TREE ? 1.6f : 2.4f;
-    fill_rect(px - s / 2, py - s / 2, s, s, n->type == N_TREE ? 0x1f4a1c : n->type == N_GOLD ? 0xffd23a : 0xb5b5bd, 1);
+    fill_rect(px - s / 2, py - s / 2, s, s, n->type == N_TREE ? 0x1f4a1c : n->type == N_GOLD ? 0xffd23a : n->type == N_BERRIES ? 0xd4435a : 0xb5b5bd, 1);
   }
   for (int i = 0; i < nBlds; i++) {
     const FBld *b = &mBlds[i];
