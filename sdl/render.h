@@ -37,6 +37,17 @@ static void draw_terrain(const View *vis) {
       unsigned col = t == TILE_WATER ? (((x + y) & 1) ? 0x2b69a1 : 0x2d6fa9) : t == TILE_SAND ? SAND[mShade[i] % 6] : GRASS[mShade[i] % 6];
       float p[8] = { cx, cy - 0.6f, cx + 32.8f, cy + 16, cx, cy + 32.6f, cx - 32.8f, cy + 16 };
       fill_poly(p, 4, col, 1);
+      if (t == TILE_HILL) {                               /* grassy hill: lighter turf with a mound highlight */
+        static const unsigned hc[6] = { 0x76ad55, 0x72a951, 0x7bb25a, 0x6ea54f, 0x80b65e, 0x74ab53 };
+        fill_poly(p, 4, hc[mShade[i] % 6], 1);
+        fill_ellipse(cx, cy + 12, 15, 5, 0xffffdc, 0.14f); fill_ellipse(cx, cy + 20, 15, 5, 0x143c14, 0.16f);
+      } else if (t == TILE_MARSH) {                       /* marsh: dark boggy ground, puddles and reeds */
+        static const unsigned mc[6] = { 0x46705a, 0x436d56, 0x4a745e, 0x406a54, 0x4d7862, 0x456f58 };
+        fill_poly(p, 4, mc[mShade[i] % 6], 1);
+        fill_ellipse(cx - 7 + (mShade[i] % 3) * 5, cy + 14, 9, 3.6f, 0x4682a0, 0.55f);
+        static const float rd[3][2] = { { 12, 20 }, { -14, 12 }, { 4, 25 } };
+        for (int k = 0; k < 3; k++) { line(cx + rd[k][0], cy + rd[k][1], cx + rd[k][0] - 1, cy + rd[k][1] - 7, 1.4f, 0x8aa84a, 1); line(cx + rd[k][0] + 2, cy + rd[k][1], cx + rd[k][0] + 3, cy + rd[k][1] - 6, 1.4f, 0x8aa84a, 1); }
+      }
       if (t == TILE_CLIFF) {                              /* rock ridge: a raised block with shaded sides */
         static const unsigned top[6] = { 0x8a857d, 0x807b73, 0x928d85, 0x7b766f, 0x99948b, 0x85807a };
         float H = 10.0f + (mShade[i] % 3) * 2;
@@ -593,7 +604,7 @@ static void draw_effect(const FEff *e) {
 /* ------------------------------ placement / picking helpers ------------------------------ */
 
 static int placement_tile_ok(int tx, int ty) {
-  return tx >= 0 && ty >= 0 && tx < MAP_W && ty < MAP_H && mTerrain[ty * MAP_W + tx] != TILE_WATER && mTerrain[ty * MAP_W + tx] != TILE_CLIFF && !mOcc[ty * MAP_W + tx];
+  return tx >= 0 && ty >= 0 && tx < MAP_W && ty < MAP_H && mTerrain[ty * MAP_W + tx] != TILE_WATER && mTerrain[ty * MAP_W + tx] != TILE_CLIFF && mTerrain[ty * MAP_W + tx] != TILE_MARSH && !mOcc[ty * MAP_W + tx];
 }
 
 /* ------------------------------ main render ------------------------------ */
@@ -799,7 +810,7 @@ static void build_mini_terrain(void) {
   screen_begin();
   for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) {
     int t = mTerrain[y * MAP_W + x];
-    unsigned col = t == TILE_WATER ? 0x2b69a1 : t == TILE_SAND ? 0xb9a566 : t == TILE_CLIFF ? 0x85807a : 0x3d6e2d;
+    unsigned col = t == TILE_WATER ? 0x2b69a1 : t == TILE_SAND ? 0xb9a566 : t == TILE_CLIFF ? 0x85807a : t == TILE_HILL ? 0x5f9446 : t == TILE_MARSH ? 0x3d6a58 : 0x3d6e2d;
     float ax, ay, bx, by, dx, dy, ex, ey;
     mini_pt((float)x, (float)y, &ax, &ay); mini_pt(x + 1.0f, (float)y, &bx, &by); mini_pt(x + 1.0f, y + 1.0f, &dx, &dy); mini_pt((float)x, y + 1.0f, &ex, &ey);
     float p[8] = { ax, ay - 0.3f, bx + 0.4f, by, dx, dy + 0.4f, ex - 0.4f, ey };

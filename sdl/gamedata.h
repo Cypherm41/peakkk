@@ -98,10 +98,10 @@ static const char *FAC_DESC[2] = {
 };
 #define FAC_COUNT 2
 static const char *MAP_DESC[6] = {
-  /* lake */ "Classic. A big lake splits the middle; build Ports and fight on the water.",
-  /* plains */ "No water, wide open ground and sparse groves. Wood is scarce, armies move fast.",
+  /* lake */ "Classic. A big lake splits the middle; build Ports and fight on the water. A few hills and marshes.",
+  /* plains */ "No water, wide open ground, sparse groves and rolling hills. Wood is scarce, armies move fast.",
   /* river */ "A winding river with three fords. Hold the crossings or sail the river.",
-  /* ponds */ "Scattered ponds break up the land. Lots of room to expand, lots of detours.",
+  /* ponds */ "Scattered ponds and boggy marsh break up the land. Lots of room to expand, lots of detours.",
   /* forest */ "Thick woods fill the map. Lumber is plentiful; only a narrow road links the bases.",
   /* highlands */ "No water, but rock ridges wall off the land into passes and choke points. Hold the gaps.",
 };

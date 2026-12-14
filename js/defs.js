@@ -10,7 +10,7 @@
 const MAP_W = 72, MAP_H = 72;
 const TILE_W = 64, TILE_H = 32;
 const MAX_POP = 120;
-const T_GRASS = 0, T_WATER = 1, T_SAND = 2, T_CLIFF = 3;
+const T_GRASS = 0, T_WATER = 1, T_SAND = 2, T_CLIFF = 3, T_HILL = 4, T_MARSH = 5;
 const FARM_RATE = 0.7;       // food per second per builder on a farm
 const FARM_SLOTS = 3;        // builders per farm
 
@@ -212,10 +212,10 @@ const FACTIONS = {
 const FACTION_KEYS = Object.keys(FACTIONS);
 /* Selectable maps. The order is the index passed to g_set_map in the C core. */
 const MAPS = {
-  lake:   { name: 'Central Lake',  desc: 'Classic. A big lake splits the middle; build Ports and fight on the water.' },
-  plains: { name: 'Open Plains',   desc: 'No water, wide open ground and sparse groves. Wood is scarce, armies move fast.' },
+  lake:   { name: 'Central Lake',  desc: 'Classic. A big lake splits the middle; build Ports and fight on the water. A few hills and marshes.' },
+  plains: { name: 'Open Plains',   desc: 'No water, wide open ground, sparse groves and rolling hills. Wood is scarce, armies move fast.' },
   river:  { name: 'Twin Fords',    desc: 'A winding river with three fords. Hold the crossings or sail the river.' },
-  ponds:  { name: 'Pond Country',  desc: 'Scattered ponds break up the land. Lots of room to expand, lots of detours.' },
+  ponds:  { name: 'Pond Country',  desc: 'Scattered ponds and boggy marsh break up the land. Lots of room to expand, lots of detours.' },
   forest: { name: 'Deep Forest',   desc: 'Thick woods fill the map. Lumber is plentiful; only a narrow road links the bases.' },
   highlands: { name: 'Highlands',   desc: 'No water, but rock ridges wall off the land into passes and choke points. Hold the gaps.' },
 };
@@ -250,7 +250,7 @@ const centerOf = (e) => (e.kind === 'unit' ? { x: e.x, y: e.y } : { x: e.x + e.w
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    MAP_W, MAP_H, TILE_W, TILE_H, MAX_POP, T_GRASS, T_WATER, T_SAND, T_CLIFF, FARM_RATE, FARM_SLOTS, TEAMS, RES_ICON, RES_LIST,
+    MAP_W, MAP_H, TILE_W, TILE_H, MAX_POP, T_GRASS, T_WATER, T_SAND, T_CLIFF, T_HILL, T_MARSH, FARM_RATE, FARM_SLOTS, TEAMS, RES_ICON, RES_LIST,
     ATK_TYPES, CLASSES, NODE_DEFS, UNIT_DEFS, BUILDING_DEFS, TECHS, DIFFS, MAPS, MAP_KEYS, FACTIONS, FACTION_KEYS, MUSIC, UNIT_KEYS, BUILDING_KEYS, NODE_KEYS, TECH_KEYS, DIFF_KEYS,
     clamp, dist, canAfford, missingRes, centerOf,
   };

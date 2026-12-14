@@ -181,6 +181,8 @@ const isWorker = (u) => u.def.role === 'worker';
 /* ------------------------------- Terrain draw ---------------------------- */
 
 const GRASS = ['#4f8b3b', '#4b8637', '#53913e', '#487f38', '#579541', '#4d8939'];
+const HILLC = ['#76ad55', '#72a951', '#7bb25a', '#6ea54f', '#80b65e', '#74ab53'];
+const MARSHC = ['#46705a', '#436d56', '#4a745e', '#406a54', '#4d7862', '#456f58'];
 const ROCKTOP = ['#8a857d', '#807b73', '#928d85', '#7b766f', '#99948b', '#85807a'];
 const SAND = ['#cdb878', '#c8b270', '#d2bd80', '#c9b474', '#d0ba7c', '#cbb676'];
 
@@ -195,6 +197,16 @@ function drawTerrain(vis, now) {
       ctx.beginPath();
       ctx.moveTo(cx, cy - 0.6); ctx.lineTo(cx + 32.8, cy + 16); ctx.lineTo(cx, cy + 32.6); ctx.lineTo(cx - 32.8, cy + 16);
       ctx.closePath(); ctx.fill();
+      if (t === T_HILL) {                                    // grassy hill: lighter turf with a mound highlight
+        ctx.fillStyle = HILLC[g.shade[i]]; ctx.beginPath(); ctx.moveTo(cx, cy - 0.6); ctx.lineTo(cx + 32.8, cy + 16); ctx.lineTo(cx, cy + 32.6); ctx.lineTo(cx - 32.8, cy + 16); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,220,.22)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx, cy + 14, 17, 7, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+        ctx.strokeStyle = 'rgba(20,60,20,.28)'; ctx.beginPath(); ctx.ellipse(cx, cy + 19, 17, 7, 0, Math.PI * 0.05, Math.PI * 0.95); ctx.stroke();
+      } else if (t === T_MARSH) {                            // marsh: dark boggy ground, puddles and reeds
+        ctx.fillStyle = MARSHC[g.shade[i]]; ctx.beginPath(); ctx.moveTo(cx, cy - 0.6); ctx.lineTo(cx + 32.8, cy + 16); ctx.lineTo(cx, cy + 32.6); ctx.lineTo(cx - 32.8, cy + 16); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(70,130,160,.55)'; ctx.beginPath(); ctx.ellipse(cx - 7 + (g.shade[i] % 3) * 5, cy + 14, 9, 3.6, 0, 0, 6.3); ctx.fill();
+        ctx.strokeStyle = '#8aa84a'; ctx.lineWidth = 1.4;
+        for (const [dx, dy] of [[12, 20], [-14, 12], [4, 25]]) { ctx.beginPath(); ctx.moveTo(cx + dx, cy + dy); ctx.lineTo(cx + dx - 1, cy + dy - 7); ctx.moveTo(cx + dx + 2, cy + dy); ctx.lineTo(cx + dx + 3, cy + dy - 6); ctx.stroke(); }
+      }
       if (t === T_CLIFF) {                                   // rock ridge: a raised block with shaded sides
         const H = 10 + (g.shade[i] % 3) * 2;
         ctx.fillStyle = '#58534c'; ctx.beginPath(); ctx.moveTo(cx - 32.8, cy + 16 - H); ctx.lineTo(cx, cy + 32.6 - H); ctx.lineTo(cx, cy + 32.6); ctx.lineTo(cx - 32.8, cy + 16); ctx.closePath(); ctx.fill();
@@ -735,7 +747,7 @@ function render() {
     const d = BUILDING_DEFS[placing.type];
     for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) {
       const tx = placing.x + i, ty = placing.y + j;
-      const ok = tx >= 0 && ty >= 0 && tx < MAP_W && ty < MAP_H && game.terrain[ty * MAP_W + tx] !== T_WATER && game.terrain[ty * MAP_W + tx] !== T_CLIFF && !game.occ[ty * MAP_W + tx];
+      const ok = tx >= 0 && ty >= 0 && tx < MAP_W && ty < MAP_H && game.terrain[ty * MAP_W + tx] !== T_WATER && game.terrain[ty * MAP_W + tx] !== T_CLIFF && game.terrain[ty * MAP_W + tx] !== T_MARSH && !game.occ[ty * MAP_W + tx];
       poly([P(tx, ty), P(tx + 1, ty), P(tx + 1, ty + 1), P(tx, ty + 1)], ok && placing.valid ? 'rgba(80,255,120,.38)' : 'rgba(255,70,60,.45)');
     }
   }
@@ -862,7 +874,7 @@ function buildMiniTerrain() {
   c.fillStyle = '#0b0f0a'; c.fillRect(0, 0, MM_W, MM_H);
   for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
     const t = game.terrain[y * MAP_W + x];
-    c.fillStyle = t === T_WATER ? '#2b69a1' : t === T_SAND ? '#b9a566' : t === T_CLIFF ? '#85807a' : '#3d6e2d';
+    c.fillStyle = t === T_WATER ? '#2b69a1' : t === T_SAND ? '#b9a566' : t === T_CLIFF ? '#85807a' : t === T_HILL ? '#5f9446' : t === T_MARSH ? '#3d6a58' : '#3d6e2d';
     const a = mini(x, y), b = mini(x + 1, y), d = mini(x + 1, y + 1), e = mini(x, y + 1);
     c.beginPath(); c.moveTo(a[0], a[1] - 0.3); c.lineTo(b[0] + 0.4, b[1]); c.lineTo(d[0], d[1] + 0.4); c.lineTo(e[0] - 0.4, e[1]); c.closePath(); c.fill();
   }

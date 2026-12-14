@@ -453,6 +453,37 @@ static void test_natural_features(void) {
   g_set_map(0);
 }
 
+static void test_hills_marsh(void) {
+  g_set_faction(0, 0); g_set_faction(1, 0);
+  for (int m = 0; m < 6; m++) {
+    g_set_map(m); g_init(61 + m, 1, 0);
+    int h = 0, ms = 0, asym = 0;
+    for (int i = 0; i < MAP_W * MAP_H; i++) { h += terrain[i] == T_HILL; ms += terrain[i] == T_MARSH; }
+    for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) { int a = terrain[y * MAP_W + x], b = terrain[(MAP_H - 1 - y) * MAP_W + (MAP_W - 1 - x)]; if ((a == T_HILL) != (b == T_HILL) || (a == T_MARSH) != (b == T_MARSH)) asym++; }
+    CHECK(h > 30, "every map has hills"); if (h <= 30) printf("  map %d hills %d\n", m, h);
+    CHECK((MAP_W > 0) && (m == 0 || m == 2 || m == 3 ? ms > 20 : ms == 0), "marsh appears only on the maps that use it");
+    CHECK(asym == 0, "hills and marsh are point-symmetric");
+    CHECK(landConnected(base_x[0] + 1, base_y[0] + 1, base_x[1] + 1, base_y[1] + 1), "bases connected with hills and marsh");
+  }
+  g_set_map(3); g_init(64, 1, 0);
+  int mx = -1, my = -1, hx = -1, hy = -1;
+  for (int i = 0; i < MAP_W * MAP_H; i++) { if (terrain[i] == T_MARSH && mx < 0 && !occ[i]) { mx = i % MAP_W; my = i / MAP_W; } }
+  g_set_map(1); g_init(65, 1, 0);
+  for (int i = 0; i < MAP_W * MAP_H; i++) { if (terrain[i] == T_HILL && hx < 0 && !occ[i]) { hx = i % MAP_W; hy = i / MAP_W; } }
+  /* a unit wades through marsh at 60% speed; builders cannot place buildings on it */
+  g_set_map(3); g_init(64, 1, 0);
+  int a = g_debug_spawn(0, U_SWORDSMAN, mx + 0.5, my + 0.5), b = g_debug_spawn(0, U_SWORDSMAN, base_x[0] + 6.5, base_y[0] + 6.5);
+  CHECK(terrainSpd(U(a)) == MARSH_SPEED && terrainSpd(U(b)) == 1.0, "marsh slows land units");
+  tileAtD(0, 0);
+  { int w = 0; for (int i = 0; i < MAP_W * MAP_H && !w; i++) if (terrain[i] == T_MARSH && terrain[i + 1] == T_MARSH && terrain[i + MAP_W] == T_MARSH && terrain[i + MAP_W + 1] == T_MARSH) { CHECK(!canPlace(B_HOUSE, i % MAP_W, i / MAP_W, 0), "cannot build on marsh"); w = 1; } }
+  /* an archer on a hill reaches further */
+  g_set_map(1); g_init(65, 1, 0);
+  int ar = g_debug_spawn(0, U_ARCHER, hx + 0.5, hy + 0.5), ag = g_debug_spawn(0, U_ARCHER, base_x[0] + 6.5, base_y[0] + 6.5); TV tv; tv.kind = K_UNIT; tv.id = 0;
+  CHECK(reachOf(U(ar), &tv) > reachOf(U(ag), &tv) + 1.0, "archers on hills reach further");
+  int sw = g_debug_spawn(0, U_SWORDSMAN, hx + 0.5, hy + 0.5); CHECK(reachOf(U(sw), &tv) < 2, "melee units gain no reach from hills");
+  g_set_map(0);
+}
+
 int main(int argc, char **argv) {
   double minutes = argc > 1 ? atof(argv[1]) : 25;
   uint32_t seed = argc > 2 ? (uint32_t)atoi(argv[2]) : 12345;
@@ -470,6 +501,7 @@ int main(int argc, char **argv) {
   test_veterancy();
   test_faction_content();
   test_natural_features();
+  test_hills_marsh();
   run_hidden(2);
   printf(failures ? "\n%d FAILURE(S)\n" : "\nALL OK\n", failures);
   return failures ? 1 : 0;

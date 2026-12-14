@@ -35,7 +35,9 @@
 #define MAXORD 640
 #define MAXEV 96
 
-enum { T_GRASS = 0, T_WATER = 1, T_SAND = 2, T_CLIFF = 3 };
+enum { T_GRASS = 0, T_WATER = 1, T_SAND = 2, T_CLIFF = 3, T_HILL = 4, T_MARSH = 5 };
+#define HILL_RANGE 1.5          /* extra reach for ranged units standing on a hill */
+#define MARSH_SPEED 0.6         /* land units wade through marsh at this fraction of their speed */
 enum { S_IDLE = 0, S_MOVE, S_ATTACKMOVE, S_ATTACK, S_GATHER, S_BUILD, S_CAST };
 /* wizard Fireball: area blast, ignores armor (buildings take 40%) */
 #define FIREBALL_RANGE 9.0
@@ -160,6 +162,8 @@ static int occ[MAP_W * MAP_H];       /* id of the building / node on a tile, 0 =
 static int base_x[2] = { 11, 60 }, base_y[2] = { 36, 36 };
 static int mapType;                  /* 0 lake, 1 plains, 2 river, 3 ponds, 4 forest; set by g_set_map before g_init */
 static float noiseF[MAP_W * MAP_H];  /* smooth 0..1 noise kept for the forest map */
+static int tileAtD(double x, double y) { int tx = (int)x, ty = (int)y; if (tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H) return T_GRASS; return terrain[ty * MAP_W + tx]; }
+static double terrainSpd(const Unit *u) { return !UDEF[u->type].water && tileAtD(u->x, u->y) == T_MARSH ? MARSH_SPEED : 1.0; }
 static double pond[8][3]; static int npond;
 
 static Unit *U(int id) {
@@ -313,7 +317,7 @@ static void genRidges(int count) {
   }
 }
 
-static void generateMap(void) {
+static void generateMapBase(void) {
   enum { NS = 12 };
   static double lat[(NS + 2) * (NS + 2)];
   for (int i = 0; i < (NS + 2) * (NS + 2); i++) lat[i] = rnd();
@@ -443,6 +447,30 @@ static void generateMap(void) {
   }
 }
 
+/* Hills (ranged units on them reach further) and marsh (slows land units, cannot be built on): symmetric blobs laid over
+   whatever open ground is left once resources are placed, so they never remove a mine or a tree. */
+static void genBlobs(int type, int pairs, double rmin, double rmax) {
+  for (int n = 0, tries = 0; n < pairs && tries < pairs * 30; tries++) {
+    double cx = 8 + rnd() * (MAP_W - 16), cy = 8 + rnd() * (MAP_H - 16), r = rmin + rnd() * (rmax - rmin), sq = 0.7 + rnd() * 0.6;
+    if (nearBase((int)cx, (int)cy, 12 + r) || nearBase(MAP_W - 1 - (int)cx, MAP_H - 1 - (int)cy, 12 + r)) continue;
+    int put = 0;
+    for (int y = (int)(cy - r - 1); y <= (int)(cy + r + 1); y++) for (int x = (int)(cx - r - 1); x <= (int)(cx + r + 1); x++) {
+      if (d_hypot((x + 0.5 - cx) * sq, (y + 0.5 - cy) / sq) > r * (0.8 + 0.2 * noiseF[(clampi(y, 0, MAP_H - 1)) * MAP_W + clampi(x, 0, MAP_W - 1)] * 2)) continue;
+      if (x < 1 || y < 1 || x >= MAP_W - 1 || y >= MAP_H - 1) continue;
+      int i = y * MAP_W + x, j = (MAP_H - 1 - y) * MAP_W + (MAP_W - 1 - x);
+      if (terrain[i] != T_GRASS || occ[i] || terrain[j] != T_GRASS || occ[j]) continue;      /* both halves or neither */
+      terrain[i] = terrain[j] = (uint8_t)type; put++;
+    }
+    if (put) n++;
+  }
+}
+static void generateMap(void) {
+  generateMapBase();
+  static const int HILLS[6] = { 2, 4, 2, 3, 3, 4 }, MARSH[6] = { 2, 0, 3, 4, 0, 0 };
+  genBlobs(T_HILL, HILLS[mapType], 2.6, 4.6);
+  genBlobs(T_MARSH, MARSH[mapType], 2.2, 3.8);
+}
+
 /* ----------------------------- Pathfinding ------------------------------- */
 
 static float pg[MAP_W * MAP_H];
@@ -510,7 +538,7 @@ static int findPath(int sx, int sy, int water, const Goal *goal, double tx, doub
       if (diag && (!passFor(water, cx + DX[d], cy) || !passFor(water, cx, cy + DY[d]))) continue;
       int ni = ny * MAP_W + nx;
       if (pc[ni] == st) continue;
-      float ng = pg[cur] + (diag ? 1.4142f : 1.0f);
+      float ng = pg[cur] + (diag ? 1.4142f : 1.0f) + (!water && terrain[ni] == T_MARSH ? 0.8f : 0.0f);
       if (ps[ni] == st && ng >= pg[ni]) continue;
       ps[ni] = st; pg[ni] = ng; pp[ni] = cur;
       double h = HEUR(nx, ny);
@@ -584,7 +612,7 @@ static int followPath(Unit *u, double dt) {
     u->stk = 0; u->sx = u->x; u->sy = u->y;
     if (moved < 0.25) { u->haspath = 0; return 0; }
   }
-  double step = UDEF[u->type].speed * facMod(u->team, u->type)->spd * techSpdMul(u->team, u->type) * dt;
+  double step = UDEF[u->type].speed * facMod(u->team, u->type)->spd * techSpdMul(u->team, u->type) * terrainSpd(u) * dt;
   while (step > 0 && u->pi < u->plen) {
     double wx = u->px[u->pi], wy = u->py[u->pi];
     double dx = wx - u->x, dy = wy - u->y, d = d_hypot(dx, dy);
@@ -601,7 +629,7 @@ static int followPath(Unit *u, double dt) {
   return 1;
 }
 
-static double reachOf(const Unit *u, const TV *t) { return UDEF[u->type].range + (t->kind == K_UNIT ? 0.35 : 0.15); }
+static double reachOf(const Unit *u, const TV *t) { return UDEF[u->type].range + (UDEF[u->type].range > 2 && tileAtD(u->x, u->y) == T_HILL ? HILL_RANGE : 0) + (t->kind == K_UNIT ? 0.35 : 0.15); }
 static void faceTo(Unit *u, const TV *t) {
   double cx, cy; centerTV(t, &cx, &cy);
   double sx = (cx - cy) - (u->x - u->y);
@@ -621,7 +649,7 @@ static int approach(Unit *u, const TV *t, double reach, double dt) {
     if (distToTV(u, t) <= 3) {
       double cx, cy; centerTV(t, &cx, &cy);
       double dx = cx - u->x, dy = cy - u->y, d = d_hypot(dx, dy); if (d == 0) d = 1;
-      double st = d_min(d, UDEF[u->type].speed * facMod(u->team, u->type)->spd * techSpdMul(u->team, u->type) * dt);
+      double st = d_min(d, UDEF[u->type].speed * facMod(u->team, u->type)->spd * techSpdMul(u->team, u->type) * terrainSpd(u) * dt);
       double nx = u->x + dx / d * st, ny = u->y + dy / d * st;
       if (passFor(UDEF[u->type].water, fl(nx), fl(ny))) { u->x = nx; u->y = ny; u->moving = 1; u->face = (dx - dy) >= 0 ? 1 : -1; }
     }
@@ -684,7 +712,7 @@ static int canPlace(int type, int x, int y, int margin) {
     if (tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H) { if (inside) return 0; continue; }
     int idx = ty * MAP_W + tx;
     if (inside) {
-      if (terrain[idx] == T_WATER || terrain[idx] == T_CLIFF || occ[idx]) return 0;
+      if (terrain[idx] == T_WATER || terrain[idx] == T_CLIFF || terrain[idx] == T_MARSH || occ[idx]) return 0;
     } else {
       Bld *o = B(occ[idx]);
       if (o && o->type != B_FARM) return 0;

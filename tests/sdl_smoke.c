@@ -329,6 +329,12 @@ int main(int argc, char **argv) {
     CHECK(cl > 150, "Highlands has rock ridges in the snapshot");
     if (cx >= 0) { centerCam(cx + 0.5f, cy + 0.5f); step(3); shot(shots, "highlands"); }
     CHECK(1, "highlands frame rendered"); }
+  mapChoice = 3; fogChoice = 0; ui_start_game(1, 5); step(3);
+  { int hx = -1, hy = -1, mx = -1, my = -1;
+    for (int i = 0; i < MAP_W * MAP_H; i++) { if (mTerrain[i] == TILE_HILL && hx < 0) { hx = i % MAP_W; hy = i / MAP_W; } if (mTerrain[i] == TILE_MARSH && mx < 0) { mx = i % MAP_W; my = i / MAP_W; } }
+    CHECK(hx >= 0 && mx >= 0, "Pond Country has hills and marsh in the snapshot");
+    if (mx >= 0) { centerCam(mx + 0.5f, my + 0.5f); step(3); shot(shots, "marsh"); }
+    if (hx >= 0) { centerCam(hx + 0.5f, hy + 0.5f); step(3); shot(shots, "hills"); } }
   mapChoice = 0;
   /* ---- builder card pages, Town Center spearmen, wizard Fireball ---- */
   {
