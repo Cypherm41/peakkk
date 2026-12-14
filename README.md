@@ -29,6 +29,10 @@ Press **F1** in game for the full controls.
 - **More natural map features.** *Berry bushes* (180 food each) grow near every base and in the middle of every map: builders gather them like any resource, and the AI uses nearby ones too. A sixth map, *Highlands*, adds *rock ridges*: raised, impassable cliffs laid out in point-symmetric pairs with deliberate gaps, so the land breaks into passes and choke points (the generator checks that the two bases stay connected). Pick it from the menu or with `--map highlands`.
 - **Hills and marsh.** Grassy *hills* (lighter turf) give ranged units standing on them +1.5 range; melee units get nothing. *Marsh* (dark boggy ground with puddles and reeds) slows land units to 60% speed, makes pathfinding prefer to go around it, and cannot be built on. Both are laid out in point-symmetric pairs on open ground after resources are placed, so they never remove a mine or tree and stay fair. Plains and Highlands have hills only; Central Lake, River and Pond Country have both; Deep Forest has hills only.
 
+## Linux download
+
+`make dist-linux` builds `dist/peakkk-linux-x86_64.tar.gz`: a prebuilt `peakkk` binary, a `play.sh` launcher and a bundled SDL2 fallback. Unpack it and run `./play.sh` (options such as `--map highlands --faction 1` work as usual). It needs only a normal desktop Linux with glibc 2.35 or newer; on Arch, `sudo pacman -S sdl2` is the only thing it can ask for (the bundled copy is used if SDL2 is missing). Pushing a tag such as `v1.0` (or running the *Linux build* workflow by hand) makes GitHub build the same tarball and attach it to the release.
+
 ## How it's built
 
 The simulation (map generation, A* pathfinding, units, buildings, economy, combat and the enemy AI) is written in **C** (`c/game.c`) and compiled to **WebAssembly**. The browser side (`js/ui.js`) only draws the isometric view, the HUD and handles input.

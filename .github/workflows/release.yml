@@ -1,0 +1,22 @@
+name: Linux build
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+jobs:
+  linux:
+    runs-on: ubuntu-22.04          # older glibc, so the binary runs on newer distros such as Arch
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y build-essential libsdl2-dev
+      - run: make test && make dist-linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: peakkk-linux-x86_64
+          path: dist/peakkk-linux-x86_64.tar.gz
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: dist/peakkk-linux-x86_64.tar.gz
