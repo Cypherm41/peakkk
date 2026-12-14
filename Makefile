@@ -74,19 +74,9 @@ sdl: build/peakkk_sdl
 run-sdl: sdl
 	./build/peakkk_sdl
 
-# Linux release tarball: the binary links the system SDL2 (soname libSDL2-2.0.so.0, same on every distro), plus a bundled
-# copy of that library in lib/ that play.sh falls back to when the system has none. Built on an older glibc it runs on newer ones.
-ARCH := $(shell uname -m)
-DIST := dist/peakkk-linux-$(ARCH)
-
-dist-linux: build/peakkk_sdl
-	@rm -rf $(DIST) && mkdir -p $(DIST)/lib
-	cp build/peakkk_sdl $(DIST)/peakkk && strip $(DIST)/peakkk
-	@lib=$$(ldd build/peakkk_sdl | awk '/libSDL2-2.0.so.0/ {print $$3}'); test -n "$$lib" && cp -L $$lib $(DIST)/lib/libSDL2-2.0.so.0
-	cp README.md $(DIST)/README.md
-	cp tools/play.sh $(DIST)/play.sh && chmod +x $(DIST)/play.sh
-	tar -C dist -czf $(DIST).tar.gz peakkk-linux-$(ARCH)
-	@echo "built $(DIST).tar.gz"; ls -l $(DIST).tar.gz
+# Self-contained Linux executable (static SDL2) and release tarball; see tools/build_static.sh for the build dependencies.
+dist-linux:
+	./tools/build_static.sh
 
 build/sdl_smoke: tests/sdl_smoke.c $(SDL_SRC) c/defs.h build/game_native.o
 	$(CC_NATIVE) $(CFLAGS) -Isdl -Ic $(SDL_CFLAGS) tests/sdl_smoke.c build/game_native.o -o $@ $(SDL_LIBS) -lm
