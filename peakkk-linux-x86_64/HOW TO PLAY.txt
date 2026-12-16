@@ -1,0 +1,8 @@
+Banners of Peakkk
+
+1. Extract this archive with your file manager (right-click > Extract).
+2. Double-click the file "peakkk" to start the game.
+   If your file manager asks, choose "Run" / "Execute". If it opens as text or does nothing, right-click "peakkk",
+   open Properties > Permissions and tick "Allow executing file as program" (or "Is executable"), then double-click again.
+
+Press F1 in the game for the controls. Everything else is in the README on GitHub.
